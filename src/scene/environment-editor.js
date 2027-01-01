@@ -1,3 +1,4 @@
+import {openingIssues} from '../engine/opening-support.js';
 import L from 'leaflet';
 import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
 import { playableFloors, isRoof } from '../engine/support.js';
@@ -218,9 +219,12 @@ export function installEnvironmentEditor(api) {
     occlusion.hidden=!api.occlusionEditor?.open;
   }
 
+  let review;
   function refreshRepairs() {
     repairs.replaceChildren();
     if(!active||!available())return;
+    review??=openingIssues(map);
+    if(review.length)repairs.append(node('p','','请核对独立框或缺失、异层及贴边宿主，未重绑：'+review.join('、')));
     const list=api.interaction?.damagedObjectsPanel?.();
     if(list){
       const select=list.querySelector('[data-damaged-feature-select]');

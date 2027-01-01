@@ -1,3 +1,4 @@
+import { resolveAppearance, transition } from './material-versions.js';
 import { isOpening, outline, sizeOf, terrainTypes, wallTypes } from './project.js';
 import { imageMatrix, onMap } from './calibration.js';
 import { contours, hasHoles } from './regions.js';
@@ -43,7 +44,7 @@ function featureLayer(item) {
 // layer order, fill rule and map-space texture anchors as the archive.
 export function sceneArt(state,scale) {
   const { project, images, selected, ids, layer, tool, marks, candidate, hidden, stage } = state;
-  const { grid, objects, finishes = {}, backgrounds = [] } = project;
+  const { grid, objects, finishes = {}, backgrounds = [] } = resolveAppearance(project);
   const [width,height] = sizeOf(grid);
   const box = { width,height };
   const byId = new Map(objects.map(o => [o.id,o]));
@@ -170,6 +171,12 @@ export function sceneArt(state,scale) {
     const traced = item.look === 'trace' || item.look === 'slice';
     const color = isOpening(kind) || kind==='stair' ? 'transparent' : (terrainTypes[item.terrain] || wallTypes[item.material]).fill;
     const shape = attrs => boundary(item,points,attrs);
+    const edges=transition(item,project);
+    if (edges.length) {
+      const stroke=item.texture && textureMode(item)==='tile' ? tile(item.texture,item) : color;
+      for (const [width,opacity] of edges) group.append(shape({...ignore,'data-blend':id,
+        'vector-effect':'none',fill:'none',stroke,'stroke-width':width,'stroke-linejoin':'round',opacity}));
+    }
     let fill = color;
     if (isOpening(kind)) drawOpening(group,points,kind,item.open,true,item.texture && {
       closed:images.url(item.texture),open:images.url(item.alternate),leaf:item.leaf && images.url(item.leaf),

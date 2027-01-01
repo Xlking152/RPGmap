@@ -111,7 +111,7 @@ function resolvedMoverContext(explicit) {
   return Object.freeze({
     tokenId: source?.tokenId == null ? null : String(source.tokenId),
     elevationMeters: Number.isFinite(elevationMeters) ? elevationMeters : 0,
-    diameterMeters: [1, 5, 10, 20].includes(requestedDiameter) ? requestedDiameter : 1,
+    diameterMeters: [1, 1.5, 5, 10, 20].includes(requestedDiameter) ? requestedDiameter : 1,
     collisionBypassGroups: Object.freeze(collisionBypassGroups),
     statusVersion: String(source?.statusVersion || ''),
     movementMode: ['walk', 'swim', 'waterWalk', 'fly'].includes(source?.movementMode) ? source.movementMode : null,
@@ -565,7 +565,7 @@ function navigationCellFlags(navigation, cell, readCellFlags = null) {
 function cellIsWalkable(navigation, cell, readCellFlags = null) { return !(navigationCellFlags(navigation, cell, readCellFlags) & CELL_BLOCKED); }
 
 function footprintOffsets(diameterMeters, cellSize = NAVIGATION_CELL_SIZE_METERS) {
-  const diameter = [1, 5, 10, 20].includes(Number(diameterMeters)) ? Number(diameterMeters) : 1;
+  const diameter = [1, 1.5, 5, 10, 20].includes(Number(diameterMeters)) ? Number(diameterMeters) : 1;
   const cacheKey = `${diameter}:${cellSize}`;
   const cached = FOOTPRINT_OFFSETS.get(cacheKey);
   if (cached) return cached;
@@ -584,7 +584,7 @@ function footprintOffsets(diameterMeters, cellSize = NAVIGATION_CELL_SIZE_METERS
 }
 
 function inspectSnapshotOccupation(snapshot, base, cell, diameterMeters) {
-  const diameter = [1, 5, 10, 20].includes(Number(diameterMeters)) ? Number(diameterMeters) : 1;
+  const diameter = [1, 1.5, 5, 10, 20].includes(Number(diameterMeters)) ? Number(diameterMeters) : 1;
   const column = Number(cell?.x); const row = Number(cell?.y);
   if (!Number.isInteger(column) || !Number.isInteger(row) || column < 0 || row < 0 || column >= base.columns || row >= base.rows) {
     return { blockedCell: { x: column, y: row }, blockingCell: { x: column, y: row }, blockingFlags: CELL_BLOCKED | CELL_BOUNDARY };

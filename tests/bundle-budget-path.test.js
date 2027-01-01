@@ -119,6 +119,12 @@ test('desktop 3.3.0+ uses relaxed whole-app and bootstrap gates while still bloc
     }
     await writeFile(path.join(root, 'app/worker.js'), randomBytes(932000).toString('base64'));
     await assert.rejects(check('--dist', 'app'), /exceeds budget 930000/);
+    for (const metadata of [{version:'4.4.1',developmentVersion:'4.5.0'}, {version:'4.5.0'}]) {
+      await writeFile(project, JSON.stringify({name:'rpgmap', ...metadata}));
+      assert.deepEqual(JSON.parse((await check('--dist','app')).stdout).limits,{...limits34,totalJsGzip:945000});
+    }
+    await writeFile(path.join(root, 'app/worker.js'), randomBytes(946000).toString('base64'));
+    await assert.rejects(check('--dist', 'app'), /exceeds budget 945000/);
     await writeFile(path.join(root, 'app/worker.js'), '');
     await writeFile(project, JSON.stringify({ name: 'rpgmap', version: '3.3.0' }));
     for (const [file, metric] of [['lazy.css', 'totalCssGzip'], ['worker.js', 'totalJsGzip'], ['index.js', 'initialJsGzip']]) {

@@ -1,3 +1,4 @@
+import {unsupportedOpenings} from '../engine/opening-support.js';
 import { isFeatureOnFloor, resolveFloorRecord, resolveTokenFloorId } from '../engine/floors.js';
 import { deriveSceneState } from '../engine/state.js';
 import { floorBase } from '../engine/support.js';
@@ -65,7 +66,8 @@ export function isDoorOpenable(feature) {
     || feature?.capabilities?.actions?.close === true;
 }
 
-export function isDoorDestroyed(feature, derived, mapPackage) {
+export function isDoorDestroyed(feature, derived, mapPackage, missing=unsupportedOpenings(mapPackage,derived)) {
+  if (missing.has(feature.id)) return true;
   if ((derived.destroyedObjectIds || []).some(id => String(id) === String(feature.id))) return true;
   let remaining = polygonForFeature(feature);
   if (!remaining.length) return false;
@@ -124,7 +126,7 @@ function inspectDoor({ scene, token, feature, mapPackage, action, source = {} },
   }
   const state = scene.featureStates?.[String(feature.id)] || {};
   const derived = view?.derived ?? deriveSceneState(scene.sceneEvents || []);
-  if (isDoorDestroyed(feature, derived, mapPackage)) return failure('door_destroyed');
+  if (isDoorDestroyed(feature, derived, mapPackage,view?.missing)) return failure('door_destroyed');
   const locked = state.locked === true || (state.locked !== false && feature.interaction?.locked === true);
   if (!isGm) {
     const visibility = feature.visibility || {};

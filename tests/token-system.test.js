@@ -95,6 +95,10 @@ test('TokenSystem supports multiple Token instances for the same Actor without C
   const fixture = apiFixture();
   await fixture.api.tokens.create({ actorId: 'actor-1', id: 'token-one', x: 1, y: 1 });
   await fixture.api.tokens.create({ actorId: 'actor-1', id: 'token-two', x: 2, y: 2 });
+  const points=fixture.api.tokens.mapPositions();
+  assert.deepEqual(points,[{id:'token-one',x:1,y:1},{id:'token-two',x:2,y:2}]);
+  points[0].x=999;
+  assert.equal(fixture.api.tokens.get('token-one').x,1);
   assert.deepEqual(fixture.api.tokens.list().map(token => token.id), ['token-one', 'token-two']);
   assert.deepEqual(fixture.api.tokens.list().map(token => token.actorId), ['actor-1', 'actor-1']);
   assertNoCharacterProjection(fixture.current());

@@ -62,7 +62,8 @@ export function openMapEditor({ container, fetchImpl, element: el, button, field
     return {...(floorId===STREET || floorId===ROOF ? {} : {floorId}),
       ...(buildingId && item.kind!=='spawn' ? {buildingId} : {})};
   };
-  let history = editHistory(undefined,defaultsFor), tool = 'select', selected = null, ids = new Set(), exporting = false;
+  const fresh=()=>({...newProject(),softEdges:true});
+  let history = editHistory(fresh(),defaultsFor), tool = 'select', selected = null, ids = new Set(), exporting = false;
   let stage = 'edit', damageAt, damageRadius = 1.5, sketch, target, operation = 'subtract';
   let timer, loading = false, lastPoint = null, kit, automatic, draft;
   const images = imageStore(fetchImpl);
@@ -371,6 +372,12 @@ export function openMapEditor({ container, fetchImpl, element: el, button, field
   const cols = number('列数', 24, 4, 256, 1, changeGrid('cols'));
   const rows = number('行数', 16, 4, 256, 1, changeGrid('rows'));
   const meters = number('每格米数', 1.5, 0.5, 5, 0.001, changeGrid('meters'));
+  const dimensions=['宽','高'].map((label,i)=>number('地图'+label+'（米）',i?24:36,1,10000,.001,value=>{
+    const extent=sizeOf(project().grid);
+    extent[i]=value;
+    return changeGrid('extentMeters')(extent);
+  }));
+  const legacySize=action('按行列计算宽高',()=>changeGrid('extentMeters')(undefined));
   const unit = selectBox('标尺单位',{m:'米',ft:'英尺'},readStoredDistanceUnit() || 'm',() => showRuler());
   const display = (n,digits=3) => Number(convertMetersForDisplay(n,unit.value).toFixed(digits));
   function showPosition() {
@@ -418,6 +425,7 @@ export function openMapEditor({ container, fetchImpl, element: el, button, field
   const settings = el('details',{className:'map-settings',open:''},[
     el('summary',{text:'地图设置'}),
     fields(field('地图名称',name),field('版本',version),
+      pair(field('宽（米）',dimensions[0]),field('高（米）',dimensions[1])),legacySize,
       group('map-dimensions',[field('列',cols),field('行',rows),field('米 / 格',meters)]),field('标尺单位',unit),magnet),
   ]);
   const previewMode = selectBox('外观预览',{edit:'编辑',original:'原貌',ruin:'局部破坏',crater:'深坑',repair:'修复后'},'edit',value => {
@@ -518,7 +526,11 @@ export function openMapEditor({ container, fetchImpl, element: el, button, field
     if (target && !present.has(target)) target = null;
     if (!p.backgrounds?.length && division.value === 'pixel') division.value = 'off';
     name.value = p.name; version.value = p.version;
-    for (const [input, value] of [[cols,p.grid.cols],[rows,p.grid.rows],[meters,p.grid.meters]]) {
+    const [width,height]=sizeOf(p.grid);
+    cols.disabled=rows.disabled=!!p.grid.extentMeters || !!p.sourceDigest;
+    meters.disabled=dimensions[0].disabled=dimensions[1].disabled=!!p.sourceDigest;
+    legacySize.hidden=!p.grid.extentMeters;
+    for (const [input, value] of [[dimensions[0],width],[dimensions[1],height],[cols,p.grid.cols],[rows,p.grid.rows],[meters,p.grid.meters]]) {
       input.defaultValue = input.value = String(value);
     }
     label.textContent = (draft ? '蓝图局部 · ' : '')+p.name+(history.dirty ? ' · 未保存' : '');
@@ -700,7 +712,7 @@ export function openMapEditor({ container, fetchImpl, element: el, button, field
   const header = el('header', { className: 'map-editor-head' }, [
     el('h2', { text: '地图编辑', id: 'map-editor-title' }), label,
     group('map-segment map-file-actions', [
-      action('新建', () => replaceProject(newProject()), Plus), action('打开工程', openFile, FolderOpen),
+      action('新建', () => replaceProject(fresh()), Plus), action('打开工程', openFile, FolderOpen),
       action('最近保存', () => openLast('saved')), action('保存工程', save, Save), exportButton,
     ]), draftActions,iconButton('关闭地图编辑', X, close),
   ]);

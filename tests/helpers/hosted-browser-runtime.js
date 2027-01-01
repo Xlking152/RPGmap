@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { hostedRuntimeAdapters } from '../../src/adapters/hosted-runtime.js';
+import { followArtwork } from '../../src/render/artwork-viewport.js';
 import { createHostedWorldSystem } from '../../src/world/hosted-system.js';
 import { createMultiplayerController } from '../../src/multiplayer/controller.js';
 import { createDocumentBackendSystem } from '../../src/documents/index.js';
@@ -52,7 +53,7 @@ class Socket {
 const runtimeSource = readFileSync(new URL('../../src/engine/runtime.js', import.meta.url), 'utf8');
 const runtimeBody = runtimeSource.slice(runtimeSource.indexOf('const MAX_SAVE_FILE_BYTES'))
   .replace('export function createRpgMapRuntime', 'function createRpgMapRuntime');
-const dependencies = { readConnectionState, exportRuntimeState, prepareRuntimeState, validateRuntimeState, designExportKey,
+const dependencies = { followArtwork, readConnectionState, exportRuntimeState, prepareRuntimeState, validateRuntimeState, designExportKey,
   applyDocumentChanges, documentChangeSet, registerRuntimeStateReader,
   deriveDynamicSlabBreachPortals, evaluateRoofAutoHideZones, hasMultiFloorStack, listMapFloors,
   primaryFloorId, resolveTokenFloorId, deepFreeze, deriveSceneState,
@@ -82,7 +83,7 @@ export async function hostedBrowserRuntime(t, { initialState = null, loadedMapPa
   const container = new Element(); container.ownerDocument = document;
   container.queries = { '#map': mapElement, '[data-role="app-title"]': new Element(),
     '[data-role="map-status"]': status, '[data-role="toasts"]': new Element(), '[data-role="modal-root"]': new Element() };
-  const map = { getContainer: () => mapElement, createPane: () => ({ style: {} }), fitBounds() {}, remove() {} };
+  const map = { on() {}, off() {}, getBoundsZoom: () => 0, setMinZoom() {}, getContainer: () => mapElement, createPane: () => ({ style: {} }), fitBounds() {}, remove() {} };
   const leaflet = { CRS: { Simple: {} }, map: () => map, latLngBounds: value => value,
     svgOverlay: () => ({ addTo() {} }), layerGroup: () => ({ addTo() { return this; } }) };
   const createRuntime = new Function(...Object.keys(dependencies), 'L', `${runtimeBody}\nreturn createRpgMapRuntime;`)
@@ -98,7 +99,7 @@ export async function hostedBrowserRuntime(t, { initialState = null, loadedMapPa
   t.after(() => { api.emit('app:destroy'); api.destroy(); globalThis.WebSocket = originalSocket; });
   api.multiplayer.connect({ name: 'GM', requestedRole: 'gm', gmSecret: 'test-only' });
   const socket = Socket.instances.at(-1); socket.open();
-  await socket.receive({ type: 'welcome', capabilities: { occlusion: 1 },
+  await socket.receive({ type: 'welcome', capabilities: { occlusion: 1, sizeProfileVersion: 2, movementRevision: 1 },
     operationSchema: WORLD_OPERATION_SCHEMA_VERSION, statusSchema: STATUS_SCHEMA_VERSION,
     accessSchema: ACCESS_SCHEMA_VERSION, world: { state: initialLoad.state, revision: 40 },
     session: { id: 'session', role: 'gm', identityStatus: 'active' },

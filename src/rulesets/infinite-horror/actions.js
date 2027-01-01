@@ -9,6 +9,9 @@ export function catalogueActionPlan({source,id,item}) {
   if (!action || item?.id!==id) return null;
   // The bundled examples predate the optional icon tone.
   const normalized=normalizeActionDefinition({...item,iconTone:item.iconTone ?? action.iconTone});
+  // The pre-pool bundle serialized null as 2, even on attack/save/none.
+  if (['attack','save','none'].includes(normalized.check.kind) && normalized.check.threshold === 2 &&
+      action.check.threshold == null && !normalized.check.diceMode) normalized.check.threshold = null;
   if (JSON.stringify(normalized)!==JSON.stringify(normalizeActionDefinition(action))) return null;
   return {operation:{type:'action.register',actionId:id},note:'添加到角色动作栏，本次不发动招式，也不消耗精力。'};
 }

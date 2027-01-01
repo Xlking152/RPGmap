@@ -232,7 +232,7 @@ export function createInfiniteHorrorActorFromImport(imported, context = {}) {
 }
 
 export function createDefaultInfiniteHorrorActor(context = {}) {
-  return createInfiniteHorrorActorFromImport({
+  const created = createInfiniteHorrorActorFromImport({
     formName: '默认形态',
     identity: { name: text(context.name, '新角色') },
     description: {},
@@ -244,6 +244,9 @@ export function createDefaultInfiniteHorrorActor(context = {}) {
     tokenAppearance: { color: '#3d9b63', scale: 1 },
     source: { type: 'manual' },
   }, context);
+  created.prototypeToken.diameterMeters = context.diameterMeters ?? 1.5;
+  if (created.prototypeToken.diameterMeters === 1.5) created.prototypeToken.sizeProfileVersion = 2;
+  return created;
 }
 
 // Keep the manual MCP actor payload identical to older clients. Canonical
@@ -1444,7 +1447,7 @@ export function buildInfiniteHorrorRollSpec(rawValue, label, kind = 'check') {
   const num = Number(rawValue);
   if (Number.isFinite(num) && Math.floor(num) > 0) {
     return {
-      expression: `${Math.min(100, Math.floor(num))}d10`,
+      expression: `${Math.floor(num)}d10`,
       label: text(label, '检定'),
       mode: 'infinite-horror',
       kind,
@@ -1454,7 +1457,7 @@ export function buildInfiniteHorrorRollSpec(rawValue, label, kind = 'check') {
   const diceMatch = /^(\d+)d(\d+)/i.exec(str);
   if (diceMatch && Number(diceMatch[1]) > 0 && Number(diceMatch[2]) > 0) {
     return {
-      expression: str.slice(0, 60),
+      expression: str,
       label: text(label, '检定'),
       mode: 'infinite-horror',
       kind,

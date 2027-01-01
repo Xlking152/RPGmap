@@ -57,7 +57,7 @@ function fixture(requested='visible',gm=true,enabled=true) {
     getBounds:()=>({getWest:()=>x,getEast:()=>x+8,getNorth:()=>19,getSouth:()=>11}),
     on(k,fn){move=fn;},off(k,fn){assert.equal(fn,move);move=null;},
   };
-  const data={features:[],floors:['A','B','C'].map((id,i)=>({id,floorIndex:i})),height:20,interiorDetails:[]};
+  const data={features:[],floors:['A','B','C'].map((id,i)=>({id,floorIndex:i})),width:24,height:20,interiorDetails:[]};
   const nodes=new Map();
   for (const [id,x,floorId] of [['a',1,'A'],['b',18,'A'],['c',1,'B'],['d',1,'C']]) {
     const node=new Node(doc,{'data-feature-id':id});
@@ -75,7 +75,7 @@ function fixture(requested='visible',gm=true,enabled=true) {
   const rooms=prepareRoomDetails(svg,data,view,()=>gm,nodes);
   const update=(args={})=>rooms.update({activeFloorId:'A',hiddenZoneIds:new Set(['a','b','c','d']),
     peekPolygons:[],roofMode:'auto',revealed:new Map(),...args});
-  return {rooms,decodes,nodes,shared,street,update,pan:n=>{x=n;move?.();},diag:()=>rooms.diagnostics(),
+  return {rooms,decodes,nodes,shared,street,update,view,win:doc.defaultView,pan:(n,event)=>{x=n;move?.(event)},diag:()=>rooms.diagnostics(),
     authorize:value=>{gm=value;rooms.access();}};
 }
 
@@ -213,7 +213,7 @@ test('酒馆强制屋顶遮住四扇客房门标，切回室内恢复，外门�
     interaction:{stateForFeature:()=>({}),execute:(action,{featureId})=>calls.push(featureId)},
     floors:{getActiveFloorId:()=>activeFloorId,getState:()=>evaluateRoofAutoHideZones({mapPackage,activeFloorId,forceMode})}};
   createFeatureControlLayer().register(api);
-  const buttons=host.children[0].children;
+  const buttons=host.children[0].children[0].children;
   const visible=(floor,mode)=>{
     activeFloorId=floor;forceMode=mode;
     api.featureControls.sync({type:'floor:change'});
@@ -245,12 +245,15 @@ test('保留作者指定的区域，多个重叠屋顶无法唯一归属时不�
 test('P8 floor switches refresh just current and shared GM doors without stale access or positions',()=>{
   const doc={createElement:()=>Object.assign(new Node(doc),{style:{}}),getElementById:()=>true};
   const host=doc.createElement(),events={},requests=[],called=[],states={};
-  let floor='L1',offset=0,role='gm',projections=0;
+  let floor='L1',offset=0,role='gm',projections=0,origins=0;
   const features=Array.from({length:21},(_,i)=>({id:'gate-'+i,kind:'door',floorId:i?'L'+i:null,
     center:[i,10],capabilities:{openable:true}}));
   const api={mapPackage:{height:80,features},map:{
     getContainer:()=>host,getCenter:()=>({}),getZoom:()=>5,
-    latLngToContainerPoint:p=>{projections++;return {x:p.lng+offset,y:p.lat};},
+    latLngToContainerPoint:p=>{
+      if(Array.isArray(p)){assert.deepEqual(p,[0,0]);origins++;return {x:offset,y:0};}
+      projections++;return {x:p.lng+offset,y:p.lat};
+    },
     on:(name,fn)=>{events[name]=fn;},
   },interaction:{
     stateForFeature:id=>{requests.push(id);return states[id]||{};},
@@ -259,17 +262,21 @@ test('P8 floor switches refresh just current and shared GM doors without stale a
   floors:{getActiveFloorId:()=>floor},on:(name,fn)=>{events[name]=fn;}};
   createFeatureControlLayer().register(api);
   const [layer]=host.children;
-  const at=i=>layer.children[i];
+  const [track]=layer.children;
+  const at=i=>track.children[i];
   const click=i=>at(i).events.click({preventDefault(){},stopPropagation(){}});
   const signal=type=>events[type]({type});
   assert.equal(projections,2);
   assert.equal(at(1).style.left,'1px');
   assert.equal(at(20).style.left,undefined);
   offset=40;projections=0;
-  signal('move');assert.equal(projections,2);
-  assert.equal(at(1).style.left,'41px');
+  assert.equal(origins,1);
+  signal('move');assert.equal(projections,0);assert.equal(origins,2);
+  assert.equal(track.style.transform,'translate3d(40px,0px,0)');
+  assert.equal(at(1).style.left,'1px');
+  assert.equal(parseInt(at(1).style.left,10)+offset,41);
   requests.length=projections=0;
-  floor='L20';signal('floor:change');
+  floor='L20';signal('floor:change');assert.equal(track.style.transform,'');
   assert.deepEqual(requests,['gate-0','gate-20']);
   assert.equal(projections,2);assert.equal(at(20).style.left,'60px');
   assert.equal(at(1).hidden,true);assert.equal(at(20).hidden,false);
@@ -279,7 +286,7 @@ test('P8 floor switches refresh just current and shared GM doors without stale a
   assert.equal(at(1).dataset.controlState,'open');
   role='player';signal('multiplayer:capabilities');
   assert.ok(layer.hidden);
-  assert.ok(layer.children.every(button=>button.dataset.controlPermission==='denied'&&button.attrs['aria-disabled']==='true'));
+  assert.ok(track.children.every(button=>button.dataset.controlPermission==='denied'&&button.attrs['aria-disabled']==='true'));
   click(20);assert.deepEqual(called,[]);
   offset=90;floor='L1';signal('floor:change');
   assert.equal(at(1).dataset.controlPermission,'denied');
@@ -289,4 +296,42 @@ test('P8 floor switches refresh just current and shared GM doors without stale a
   states['gate-1']={destroyed:true};
   signal('scene:damage');assert.equal(at(1).hidden,true);
   signal('floor:change');assert.equal(at(1).hidden,true);
+});
+
+test('pan reuses only previously visible rooms, releases when idle and revokes immediately',()=>{
+  const {view,win,update,pan,diag,rooms}=fixture();
+  let idle;
+  view.getZoom=()=>5;
+  win.setTimeout=fn=>{idle=fn;return 1;};
+  win.clearTimeout=()=>{idle=null;};
+  const move={type:'move'};
+  update();
+  pan(6,move);assert.equal(diag().mounted,1);
+  idle();assert.equal(diag().mounted,0);
+  pan(0,move);pan(6,move);update({roofMode:'show-roof'});
+  assert.equal(diag().mounted,0);assert.equal(idle,null);
+  update();pan(0,move);pan(8,move);
+  assert.equal(diag().mounted,0);
+  rooms.dispose();assert.equal(idle,null);
+});
+
+test('moving fully outside releases rooms and suppresses even adjacent storey prefetch until re-entry',()=>{
+  for (const mode of ['visible','prefetch','full']) {
+    const {update,diag,pan,decodes,view,win}=fixture(mode);
+    win.clearTimeout=()=>{};
+    win.setTimeout=()=>1;
+    view.getZoom=()=>5;
+    update();
+    assert.equal(diag().mounted,1);
+    for (const x of [-8,24]) {
+      pan(x,{type:'move'});
+      assert.deepEqual([diag().mounted,diag().active,diag().warmed],[0,0,0]);
+      const n=decodes.length;
+      update();
+      assert.equal(decodes.length,n);
+      pan(x<0 ? -6 : 21,{type:'move'});
+      assert.equal(diag().mounted,1);
+      assert.equal(diag().warmed>0,mode!=='visible');
+    }
+  }
 });

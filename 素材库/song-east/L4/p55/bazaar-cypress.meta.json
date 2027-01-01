@@ -1,0 +1,28 @@
+{
+  "id": "kit-bazaar-cypress",
+  "purpose": "庭柏树冠",
+  "material": "fragile",
+  "source": "素材库/兰州坊市外观/v1/landmark.png",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    2.5533,
+    2.5733
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "sourceSha256": "4de8cb1c824563ef1a384333ac5d1eab01ab4a2f09b173751813a6845e19f6f6",
+  "sourceFrame": [
+    423,
+    407,
+    410,
+    416
+  ],
+  "state": "static",
+  "sha256": "eb8b7ddafc136fb31efa921b08f3561853256520c7734a55bd4030541604f0b1"
+}

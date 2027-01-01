@@ -12,15 +12,16 @@ export class MovementSettings {
     this.storageKey = (api.mapPackage?.id || 'rpg-map') + ':movement-step';
     try {
       const stored = localStorage.getItem(this.storageKey);
-      if (stored !== null) this.step = normalizeMovementStep(stored, this.step);
+      if (stored !== null) { this.manual=true; this.step = normalizeMovementStep(stored, this.step); }
     } catch {}
     return this;
   }
   beginSession(map, mapPackage) {
-    if (this.autoStep) this.setStep(mapPackage?.gridSnap === 'cell' ? 1 : recommendedMovementStepForMap(map, mapPackage, this.step), { persist: false, source: 'auto' });
+    if (this.autoStep && !this.manual) this.setStep(1, { persist: false, source: 'auto' });
     return this.step;
   }
   setStep(value, { persist = true, source = 'manual' } = {}) {
+    if (persist) this.manual=true;
     const next = normalizeMovementStep(value, this.step);
     const changed = next !== this.step;
     this.step = next;

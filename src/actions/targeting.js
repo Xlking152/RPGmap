@@ -1,3 +1,4 @@
+import { areaBarriers } from '../scene/area-barriers.js';
 import { attackAreaToPolygon, distanceMeters, pointInPolygon } from '../engine/geometry.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
 import { previewActionArea } from './area-impact.js';
@@ -69,6 +70,19 @@ export function isTargetInActionRange({
     effectiveDistanceMeters: effectiveDist,
     rangeMeters: normalizedRange,
   };
+}
+
+// Recheck from canonical positions, including elevation and surviving solids.
+export function assertMeleeReach(scene,map,caster,target,reach){
+  const invalid=()=>{throw Object.assign(Error('近战目标不在同层触及范围内或被阻挡'),{code:'target_out_of_range'});};
+  if(!tokenPoint(caster)||!tokenPoint(target)||!Number.isFinite(reach)||reach<0)invalid();
+  const floor=resolveTokenFloorId(caster,map);
+  if(floor!==resolveTokenFloorId(target,map))invalid();
+  const result=isTargetInActionRange({casterToken:caster,targetToken:target,rangeMeters:reach,mapPackage:map});
+  const radius=tokenRadiusMeters(caster)+tokenRadiusMeters(target);
+  const distance=Math.hypot(result.centerDistanceMeters,(caster.elevationMeters||0)-(target.elevationMeters||0));
+  if(distance>reach+radius+1e-6 || areaBarriers(scene,map||{},floor,null,[caster,target])?.(caster,target))invalid();
+  return {...result,effectiveDistanceMeters:Math.max(0,distance-radius)};
 }
 
 export function isAlly(casterActor, targetActor, casterToken = null, targetToken = null) {

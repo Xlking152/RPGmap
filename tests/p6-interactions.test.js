@@ -146,7 +146,8 @@ function activate(node, key) {
 test('A17 hand-painted door replaces a GM centre toggle and obeys floor, range, visibility and lock in actor view', t => {
   const gate = opening();
   const {scene,find,container,state,render,piece,calls,map} = setup(t,[gate],'gm');
-  const ctrl = container.children[0].children[0];
+  const [ctrl] = container.children[0].children[0].children;
+  assert.equal(ctrl.className, 'feature-map-control');
   assert.ok(!ctrl.hidden && !ctrl.inert);
   assert.equal(map.markers.length,0);
   scene.occlusionShapes = [
@@ -243,7 +244,8 @@ test('A17 DOM handlers do not click through, accept repeat keys, leak stale sele
 
 test('A17 GM direct switch respects aim, movement and revoked access and suppresses fast double clicks', async t => {
   const {state,calls,container} = setup(t,[opening()],'gm');
-  const ctrl = container.children[0].children[0];
+  const [ctrl] = container.children[0].children[0].children;
+  assert.equal(ctrl.className, 'feature-map-control');
   const press = () => ctrl.dispatch('click',event(ctrl));
   state.aim = true; press(); state.aim = false;
   state.phase = 'committing'; press(); state.phase = 'idle';
@@ -291,7 +293,7 @@ test('P8 panning preserves an open window menu but evicts distant and revoked co
 test('A17 shutter first opens directly, then offers traverse/close, with a keyboard landing preview', async t => {
   const win = opening('window',{name:'东窗',shuttered:true});
   const {find,calls,map,scene,render,container} = setup(t,[win]);
-  assert.equal(container.children[0].children.length,0);
+  assert.equal(container.children[0].children[0].children.length,0);
   const closed = find('data-window-shutter-id');
   assert.doesNotMatch(closed.innerHTML,/details|data-window-traverse-id/);
   assert.equal(closed.onpointerenter,undefined);
@@ -402,7 +404,10 @@ test('A17 upper slab risk confirms through the portal authority and never emits 
 });
 
 test('A17 the real Lanzhou house keeps Player request, return, range, lock and ownership rules', async t => {
-  const district = JSON.parse(await readFile(new URL('../maps/lanzhou-region/district-hub/map.json',import.meta.url),'utf8'));
+  // The CI unit fixture is immutable. Daily map acceptance requires the actual development archive.
+  const district = process.env.RPGMAP_DEV_EIGHT === '1'
+    ? (await (await import('../scripts/development-maps.mjs')).townSource()).inspected.scenes.get('district-hub').data
+    : JSON.parse(await readFile(new URL('../maps/lanzhou-region/district-hub/map.json',import.meta.url),'utf8'));
   const original = district.portals.find(p => p.instanceKey === 'south-market-house-1');
   const {scene,state,mapPackage,map,piece,render,find,calls,notices} = setup(t);
   const gate = {...original,floorId:'ground'};
@@ -822,4 +827,25 @@ test('P1 only the immediate matching selection reuses the just-rendered eye', as
   state.floor='upper';
   select();
   assert.equal(map.markers.length,0);
+});
+
+test('floor passage controls offer an explicit direction only to an adjacent controlled token', t=>{
+  const {piece,find,render,calls,mapPackage}=setup(t);
+  const s={kind:'floor',id:'steps',stair:true,widthMeters:1.5,bidirectional:true,
+    floorId:'ground',targetFloorId:'upper',x:11,y:10,targetX:15,targetY:10};
+  mapPackage.portals=[s];
+  piece.x=6;
+  render();
+  assert.equal(find('data-passage='),undefined);
+  piece.x=10;
+  render();
+  const choice=find('data-passage="stairs-up"');
+  assert.match(choice.innerHTML,/上楼/);
+  assert.equal(calls.length,0);
+  activate(choice);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].type,'token.move');
+  assert.equal(calls[0].payload.passageId,s.id);
+  assert.equal(calls[0].payload.verticalAction,'stairs-up');
+  assert.equal(calls[0].payload.elevationMeters,3);
 });

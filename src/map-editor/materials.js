@@ -1,4 +1,5 @@
 import { prefabs, matchPrefab } from './prefabs.js';
+import { materialKey, resolveAppearance, reviseMaterial } from './material-versions.js';
 import { usedImages } from './assets.js';
 import { textureLayout, textureMode } from './layout.js';
 
@@ -111,7 +112,7 @@ export function materialControls(ui) {
     list.onchange = pick; list.ondblclick = () => { if (chosen) use.click(); };
     search.oninput = show;
     entries = (p.images || []).map(asset => ({asset,id:asset.id,layer:'mine',title:'本工程 · '+asset.label}));
-    images.library().then(records => {
+    images.library(true).then(records => {
       for (const entry of records) if (!entry.companion) entries.push({ ...entry,title:[entry.layer,entry.purpose,
         themes[entry.theme] || entry.theme,materials[entry.material] || entry.material,entry.seamlessTile ? '可平铺' : '单幅'].join(' · ') });
       if (dialog.open) show();
@@ -119,7 +120,9 @@ export function materialControls(ui) {
   }
   function slot(key,item) {
     const p = project(), value = (item || p.finishes)?.[key];
-    const asset = p.images?.find(a => a.id === value);
+    const resolved=resolveAppearance(p);
+    const visible=(item ? resolved.objects.find(o=>o.id===item.id) : resolved.finishes)?.[key];
+    const asset = p.images?.find(a => a.id === visible);
     const desc = titles[key], name = !item && key === 'ruin' ? '通用废墟' : fallback[key];
     const apply = (image,items) => {
       const next = { ...item || p.finishes };
@@ -129,10 +132,20 @@ export function materialControls(ui) {
     };
     const choose = action(desc+' · '+(asset ? asset.label : name),() => library(key,apply));
     choose.setAttribute('aria-label','选择'+desc);
-    if (asset) choose.prepend(el('img',{src:images.url(value),alt:''}));
+    if (asset) choose.prepend(el('img',{src:images.url(visible),alt:''}));
     const bar = el('div',{className:'map-material'},[choose]);
     if (asset) bar.append(action('×',() => edit(h => h.apply(apply(null,p.images))),null,{title:'恢复默认'+desc}));
-    return bar;
+    if (!asset) return bar;
+    const role=materialKey(item,key);
+    const version=p.materialVersions?.find(v=>v.key===role && v.sourceId===value);
+    const update=(image,items,current)=>{
+      if (p!==current) throw Error('工程已变化，请重新选择。');
+      return {images:items,materialVersions:reviseMaterial(p,item,key,image.id)};
+    };
+    const controls=[action('更新同源'+desc,()=>library(key,update))];
+    if (version) controls.push(action('还原同源'+desc,()=>edit(h=>h.apply({materialVersions:reviseMaterial(p,item,key,value)}))));
+    return fields(bar,note(role+' · '+value.slice(4,12)+' · '+(version ? 'v'+version.revision+(visible===value?'（单独保留）':'') : '原图')),
+      ...controls);
   }
   function object(item,patch) {
     const nodes = [];
@@ -183,7 +196,9 @@ export function materialControls(ui) {
     const p = project(), used = usedImages(p);
     const list = (p.images || []).map(a => el('li',{text:(used.includes(a) ? '' : '未用 · ')+a.label+' · '+amount(size(a))}));
     const unused = list.length-used.length;
-    const result = [field('工程主题',selectBox('工程主题',{'':'通用',...themes},p.theme||'',theme=>edit(h=>h.apply({theme:theme||undefined})))),slot('surface'),slot('ruin'),slot('crater'),action('补齐未指定材质',match),
+    const result = [...(p.sourceDigest ? [] : [ui.check('自动柔化地表与水岸',p.softEdges,v=>edit(h=>h.apply({softEdges:v})))]),
+      note('同源更新仅预览在本工程。相应用途和原图一致的对象跟随，单户改图、固定与锁定项保留。保存工程后可继续还原。'),
+      field('工程主题',selectBox('工程主题',{'':'通用',...themes},p.theme||'',theme=>edit(h=>h.apply({theme:theme||undefined})))),slot('surface'),slot('ruin'),slot('crater'),action('补齐未指定材质',match),
       note('按主题补齐空位，保留手选图片。切换主题不会重绘已有物件。'),
       note('引用 '+used.length+' 张图片 · '+amount(used.reduce((s,a) => s+size(a),0))+'。游玩包仅带所需资源。')];
     if (list.length) result.push(el('ul',{className:'map-resources'},list));

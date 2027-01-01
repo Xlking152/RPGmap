@@ -3,7 +3,6 @@ import { mapPackageRegistry } from './map-package/registry.js';
 import { registerInstalledMapPackages, loadInstalledRulesetReference } from './adapters/installed-packages.js';
 import { readRpgMapServerBootstrap } from './multiplayer/server-bootstrap.js';
 import { readServerWorldBootstrap } from './world/bootstrap.js';
-import { pendingPlayerMap } from './multiplayer/session.js';
 
 function setBootStatus(message, { error = false } = {}) {
   const node = document.querySelector('[data-rpgmap-boot-status]');
@@ -31,7 +30,7 @@ export async function startHostedRpgMap() {
   // Chrome can suspend animation frames when the window is occluded.
   // Give the boot status a paint opportunity without blocking the runtime.
   await new Promise(done => { globalThis.requestAnimationFrame?.(done); setTimeout(done, 250); });
-  const { startHostedMapRuntime } = await import('./runtime/hosted-map-runtime.js');
+  const { startHostedMapRuntime, pendingPlayerMap } = await import('./runtime/hosted-map-runtime.js');
   const mapReference = pendingPlayerMap(globalThis.sessionStorage, world.worldId, mapPackageRegistry) || world.mapPackage;
   return startHostedMapRuntime({ appContainer, mapPackageRegistry, mapReference,
     rulesetReference: world.ruleset, worldId: world.worldId, worldName: world.worldName, setBootStatus });

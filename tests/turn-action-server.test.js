@@ -213,7 +213,12 @@ for (const route of ['action.cast', 'scene.weapon', 'scene.spell.cast']) {
       await checkBalances(1);
       // Explicit room review applies even if the actor confirms an overrun.
       // Reserve both costs, but do not change the target until the GM accepts.
-      const mode = combatResolutionMode => gm.apply({ type: 'world.settings.patch', payload: { patch: { combatResolutionMode } } });
+      // Fog can advance the World revision between the fixture's read and
+      // write. Use this test's bounded submit for the absolute GM setting.
+      const mode = async combatResolutionMode => {
+        accepted(await operate(gm, 'world.settings.patch', { patch: { combatResolutionMode } }));
+        assert.equal((await gm.world()).settings.combatResolutionMode, combatResolutionMode);
+      };
       await mode('gm-review');
       const review = (resolutionId, decision) => gm.submit('action.resolve', { sceneId, resolutionId, decision });
       for (const decision of ['dismiss', 'apply']) {

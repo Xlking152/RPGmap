@@ -13,6 +13,7 @@ import { buildMapArchive } from '../src/packages/map-archive.js';
 
 const {values:opts}=parseArgs({options:{
   resources:{type:'string'},fixtures:{type:'string'},output:{type:'string'},
+  'measure-selection':{type:'boolean'},
   'check-drag-styles':{type:'boolean'},
   headless:{type:'boolean'},kind:{type:'string',default:'city20'},moves:{type:'string',default:'20'}
 }});
@@ -53,7 +54,7 @@ async function prepare(b,grid){
       run.samples.push({type:'up',tag:run.tag,input:e.timeStamp,heard:performance.now()});
     },true);
     new MutationObserver(()=>{
-      const ring=pane.querySelector('path:not(.token-route-preview):not(.token-route-waypoint)');
+      const ring=pane.querySelector('path:not(.movement-theoretical):not(.token-route-preview):not(.token-route-waypoint)');
       if(!ring)return;
       const d=ring.getAttribute('d');
       const match=/^M(-?[\d.]+)[, ](-?[\d.]+)a/.exec(d);
@@ -250,6 +251,39 @@ async function probe(b,grid,label) {
       const offCenter=await probe(8.75);
       return {offCenter,...(offCenter.code==='accepted'?{back:await probe(8.5)}:{})};
     });
+    assert.equal(await selected(),initial,'Door or drag also selected terrain');
+    if(opts['measure-selection']){
+      // The rejected off-grid probe can trigger a corrective snapshot, which
+      // clears selection. Measure only after the revision has settled.
+      let revision=await b.invoke(a=>a.getStateRevision());
+      await waitFor(async()=>{
+        await delay(350);
+        const next=await b.invoke(a=>a.getStateRevision());
+        const stable=next===revision;
+        revision=next;
+        return stable;
+      },'post-probe snapshot',6000);
+      const key=await b.invoke(a=>({sceneId:a.world.getActiveScene().id,worldId:a.world.get().id}));
+      const {wallId,breachPolygon}=meta.houses[0];
+      const [x,y]=breachPolygon[0];
+      const selectionMs=await b.invoke(async(a,id)=>{
+        const start=performance.now();
+        if(!a.selectFeature(id,{switchTab:true}))throw Error('Wall not found');
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        if(a.getSelectedFeatureId()!==id)throw Error('Selection failed');
+        return performance.now()-start;
+      },wallId);
+      const start=performance.now();
+      const plan=await b.api('worlds/environment-preview',{...key,resolutionId:'env-probe',
+        environment:{version:4,mode:'breach',shape:'circle',origin:{x,y},distance:6,floorId:meta.floorId}});
+      assert.ok(plan.event);
+      await save(label+'-metrics.json',{selectionMs,previewMs:performance.now()-start,
+        frameMs:distribution(frames.slice(1).map((f,i)=>f.end-frames[i].end)),
+        walkFrameMs:distribution(frames.slice(1).flatMap((f,i)=>
+          frames[i].end>=samples.find(p=>p.tag==='walk-0').input &&
+          f.end<=samples.find(p=>p.tag==='walk-'+(moves-1)&&p.type==='land').at?[f.end-frames[i].end]:[])),
+        heap:await readStats(b)});
+    }
     const summary={kind,label,map:b.map,deviceState,begin,after:await readStats(b),issues:b.issues,capture,landing,
       micro:{events:micro.filter(s=>s.type==='move').length,redraws:micro.filter(s=>s.type==='draw').length},
       changes:changed,unchanged,coalesced,merged,lost,redraws:by('draw').length,motions:commits.map(({tag,x,y,cost})=>({tag,x,y,cost})),
@@ -266,7 +300,6 @@ async function probe(b,grid,label) {
     assert.equal(landings.length,commits.length);
     assert.equal(summary.visualArrivals,commits.length);
     assert.ok(summary.micro.events>8&&summary.micro.redraws>=1);
-    assert.equal(await selected(),initial,'Door or drag also selected terrain');
     assert.deepEqual(b.issues,[]);
     console.log(label,JSON.stringify({micro:summary.micro,changes:changed,coalesced,feedback:summary.feedbackMs.p95,
       confirmed:summary.confirmedMs.p95,screen:summary.confirmedToScreenMs.p95,reliable:capture.reliable}));

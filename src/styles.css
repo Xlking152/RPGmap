@@ -203,6 +203,9 @@ button { color: inherit; }
 /* Leaflet toggles the map cursor and touch gestures during a token drag.
    Keep both stable inside the non-interactive artwork to spare its descendants. */
 .leaflet-base-pane > svg.leaflet-image-layer:not(.leaflet-interactive) {
+  /* Leaflet's transform hint can keep a large SVG at its overview raster
+     scale in Chromium. Let the base artwork repaint at the current zoom. */
+  will-change: auto;
   cursor: auto;
   touch-action: none;
 }

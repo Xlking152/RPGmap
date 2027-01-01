@@ -1,6 +1,7 @@
+import { resolveAppearance } from './material-versions.js';
 import { assembleStandardMap } from '../map-package/standard-assembly.js';
 import { buildMapArchive } from '../packages/map-archive.js';
-import { isOpening, terrainTypes, wallTypes, validateProject, outline } from './project.js';
+import { isOpening, terrainTypes, wallTypes, sizeOf, validateProject, outline } from './project.js';
 import { polygonDifference, polygonBounds,pointInPolygon } from '../engine/geometry.js';
 import { projectPainting } from './painting.js';
 import { projectResources } from './image-source.js';
@@ -44,11 +45,13 @@ function exposedSurfaces(patches) {
 // Only construct fields from the editor schema. A project is never passed to
 // the offline CLI as a source directory, asset name, SVG fragment or filename.
 export function projectMapSource(input, bindings = new Map()) {
-  const { name, id, version, grid, objects, finishes = {} } = validateProject(input);
+  input=resolveAppearance(validateProject(input));
+  const { name, id, version, grid, objects, finishes = {} } = input;
   const blocker = inspectDesign(input).issues.find(i => i.blocking);
   if (blocker) throw new Error(blocker.name+' · '+blocker.message);
+  const [w,h]=sizeOf(grid);
   const source = {
-    name, id, version, gridCols: grid.cols, gridRows: grid.rows, gridSizeMeters: grid.meters,
+    name, id, version, gridCols: w/grid.meters, gridRows: h/grid.meters, gridSizeMeters: grid.meters,
     pixelsPerGrid: 128, theme: input.theme || 'neutral-nature', surfaceLayerVersion: 2,
     floors: floorSource(input),
     L2: { fill: '#ddd8c2', patches: [] }, L3: { liquidBodies: [] }, L4: [], L5: [],
@@ -160,6 +163,7 @@ export function projectMapSource(input, bindings = new Map()) {
 export async function assembleProject(input,preview = false) {
   const bindings = new Map();
   const source = projectMapSource(input,bindings);
+  input=resolveAppearance(input);
   const resources = preview ?
     new Map((input.images || []).map(a => [a.id,{path:'assets/'+a.id+'.png',bytes:new Uint8Array()}])) :
     projectResources(input);
@@ -229,7 +233,7 @@ export async function projectArchiveParts(input) {
     validateBlueprintProject(input);
     parents = blueprintOwners(input);
   }
-  return { ...compiled, metadata:{composition:mapComposition(input,compiled.assets,parents)} };
+  return { ...compiled, metadata:{composition:mapComposition(resolveAppearance(input),compiled.assets,parents)} };
 }
 
 export async function buildProjectArchive(input) {

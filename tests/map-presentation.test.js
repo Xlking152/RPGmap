@@ -19,7 +19,7 @@ test('zoom presentation uses stable overview, mid and detail thresholds', () => 
   assert.equal(zoomTierForScale(0.53), 'detail');
 });
 
-function layoutFixture(nested = false) {
+function layoutFixture(nested = false, fonts) {
   const reads = new Map(), events = [];
   function node(id, dataset, box, classes = []) {
     const names = new Set(classes), attributes = new Map([['transform', 'scale(1)']]);
@@ -40,7 +40,7 @@ function layoutFixture(nested = false) {
   const obstacle = node('obstacle', { featureId: 'other' }, { left: 300, right: 350, top: 300, bottom: 350 });
   const own = node('own', { featureId: 'own' }, box);
   const destroyed = node('destroyed', { featureId: 'destroyed' }, box, ['scene-destroyed']);
-  const baseSvg = { dataset: {}, querySelectorAll(selector) {
+  const baseSvg = { dataset: {}, ownerDocument: { fonts }, querySelectorAll(selector) {
     if (selector === '[data-map-label]') return [second, hidden, first];
     reads.set('obstacle-query', (reads.get('obstacle-query') || 0) + 1);
     return [obstacle, own, destroyed];
@@ -52,8 +52,42 @@ function layoutFixture(nested = false) {
   } }) };
   const presentation = createMapPresentation({ map, baseSvg, mapPackage: { width: 1000 } });
   events.length = 0;
-  return { first, second, hidden, baseSvg, reads, events, presentation };
+  return { first, second, hidden, baseSvg, reads, events, presentation, box };
 }
+
+test('panning back reveals offscreen labels, including displaced candidates', () => {
+  const fonts = new EventTarget();
+  fonts.status = 'loaded';
+  const {first, second, hidden, baseSvg, reads, presentation, box} = layoutFixture(false, fonts);
+  let left = -900;
+  baseSvg.getBoundingClientRect = () => ({left, top: 0, width: 600, height: 400});
+  baseSvg.getAttribute = () => '0 0 300 200';
+  baseSvg.viewBox = {baseVal: {width: 300}};
+  first.style = {};
+  const pan = x => {
+    left = x;
+    Object.assign(box, {left: left + 600, right: left + 650});
+    presentation.refresh();
+  };
+  pan(-900);
+  assert.equal(first.style.fontSize, '8px');
+  assert.ok(first.classList.contains('map-label-hidden'));
+  pan(-860);
+  assert.equal(reads.get('first'), 1);
+  fonts.dispatchEvent(new Event('loading'));
+  pan(-860);
+  assert.equal(reads.get('first'), 2);
+  hidden.classList.remove('scene-label-destroyed');
+  pan(-860);
+  assert.equal(reads.get('first'), 3);
+  hidden.classList.add('scene-label-destroyed');
+  pan(-860);
+  pan(-670);
+  assert.equal(first.classList.contains('map-label-hidden'), false);
+  assert.equal(first.getAttribute('transform'), 'translate(40.00 0.00) scale(1)');
+  assert.ok(second.classList.contains('map-label-collided'));
+  presentation.destroy();
+});
 
 test('independent SVG labels retain priority, anchoring and placement with one obstacle measurement per refresh', () => {
   const { first, second, reads, events, presentation } = layoutFixture();

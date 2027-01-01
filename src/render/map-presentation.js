@@ -107,11 +107,14 @@ function independentSvgLabel(node, baseSvg) {
 
 export function createMapPresentation({ map, baseSvg, mapPackage }) {
   if (!map || !baseSvg || !mapPackage) throw new Error('地图呈现控制器缺少必要参数');
-  let frame = null, measuredZoom;
+  let frame = null, measuredZoom, vacant;
   const labelNodes = [...baseSvg.querySelectorAll('[data-map-label]')];
   labelNodes.forEach(node => {
     node.dataset.labelBaseTransform = node.getAttribute('transform') || '';
   });
+  const fonts = baseSvg.ownerDocument?.fonts;
+  const forget = () => { vacant = null; };
+  fonts?.addEventListener?.('loading', forget);
 
   function resetLabel(node) {
     node.classList.remove('map-label-hidden', 'map-label-collided');
@@ -128,7 +131,19 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
     if (Number.isFinite(zoom) && zoom === measuredZoom) return;
     const svgRect = baseSvg.getBoundingClientRect();
     if (!svgRect.width || !svgRect.height) return;
-    const pixelsPerWorldUnit = svgRect.width / mapPackage.width;
+    // A pure translation cannot place any label while even its nearest
+    // candidate is completely outside the viewport. Avoid unhiding every
+    // label and forcing an SVG layout on each pan frame in an empty street.
+    if (vacant) {
+      const v = map.getContainer().getBoundingClientRect();
+      if (vacant.box === baseSvg.getAttribute('viewBox') && svgRect.width === vacant.width &&
+          svgRect.height === vacant.height && v.width === vacant.w && v.height === vacant.h &&
+          Math.abs(svgRect.left - v.left - vacant.x) < vacant.gap &&
+          Math.abs(svgRect.top - v.top - vacant.y) < vacant.gap &&
+          labelNodes.every((n, i) => n.classList.contains('scene-label-destroyed') === vacant.destroyed[i])) return;
+      vacant = null;
+    }
+    const pixelsPerWorldUnit = svgRect.width / (baseSvg.viewBox?.baseVal?.width || mapPackage.width);
     const tier = zoomTierForScale(pixelsPerWorldUnit);
     measuredZoom = zoom;
     if (baseSvg.dataset.zoomTier !== tier) baseSvg.dataset.zoomTier = tier;
@@ -150,7 +165,8 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
 
     if (!visibleLabels.length) return;
 
-    const viewport = rectBox(map.getContainer().getBoundingClientRect());
+    const screen = map.getContainer().getBoundingClientRect();
+    const viewport = rectBox(screen);
     const obstacleNodes = [...baseSvg.querySelectorAll('[data-label-obstacle="true"]')]
       .filter(node => !node.classList.contains('scene-destroyed'));
     const occupied = [...(map.getContainer().querySelectorAll?.('.rpg-token-v2, .token-v2-tooltip') || [])]
@@ -166,6 +182,7 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
     const obstacleBoxes = canBatch ? obstacleNodes.map(node => ({ node, box: rectBox(node.getBoundingClientRect()) })) : null;
     const labelBoxes = canBatch ? new Map(visibleLabels.map(node => [node, rectBox(node.getBoundingClientRect())])) : null;
 
+    let gap = Infinity;
     visibleLabels.forEach(node => {
       const ownFeatureId = node.dataset.labelAnchor || node.dataset.labelFor;
       const obstacles = obstacleBoxes
@@ -180,6 +197,13 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
         viewport,
         padding: tier === 'detail' ? 3 : 5,
       });
+      if (canBatch && gap > 0) {
+        const box = labelBoxes.get(node);
+        for (const {x,y} of parseCandidates(node.dataset.labelCandidates)) {
+          gap = Math.min(gap, Math.max(viewport.left - box.right - x, box.left + x - viewport.right,
+            viewport.top - box.bottom - y, box.top + y - viewport.bottom));
+        }
+      }
       if (placement.overflow > 0 || placement.collisions > 0) {
         node.classList.add('map-label-hidden', 'map-label-collided');
         return;
@@ -191,6 +215,11 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
       node.setAttribute('transform', baseTransform ? `${translation} ${baseTransform}` : translation);
       occupied.push(placement.box);
     });
+    if (canBatch && Number.isFinite(gap) && gap > 1 && fonts?.status === 'loaded' && baseSvg.getAttribute('viewBox')) {
+      vacant = {gap:gap - 1, box:baseSvg.getAttribute('viewBox'), width:svgRect.width, height:svgRect.height,
+        x:svgRect.left - viewport.left, y:svgRect.top - viewport.top, w:screen.width, h:screen.height,
+        destroyed:labelNodes.map(n=>n.classList.contains('scene-label-destroyed'))};
+    }
   }
 
   function schedule() {
@@ -199,6 +228,7 @@ export function createMapPresentation({ map, baseSvg, mapPackage }) {
   }
 
   function destroy() {
+    fonts?.removeEventListener?.('loading', forget);
     if (frame) cancelAnimationFrame(frame);
   }
 

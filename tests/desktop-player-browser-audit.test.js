@@ -58,7 +58,7 @@ test('Real Player scene acceptance requires exact identity, map content, ready S
 test('Player state sampling uses the actual production controller getStatus contract, not lightweight connectionState permissions',async t=>{
   const {api,socket}=await hostedBrowserRuntime(t);
   const value=api.exportState();api.mapPackage.fingerprint='a'.repeat(64);
-  await socket.receive({type:'welcome',capabilities:{occlusion:1},operationSchema:WORLD_OPERATION_SCHEMA_VERSION,
+  await socket.receive({type:'welcome',capabilities:{occlusion:1,sizeProfileVersion:2,movementRevision:1},operationSchema:WORLD_OPERATION_SCHEMA_VERSION,
     statusSchema:STATUS_SCHEMA_VERSION,accessSchema:ACCESS_SCHEMA_VERSION,world:{state:value,revision:40},
     session:{id:'player-session',userId:'player-native',role:'player',identityStatus:'active'},
     permissions:{worldWrite:true,worldReset:false,manageAccess:false,combatManage:false,actorOwnerIds:[],actorObserverIds:[],actorLimitedIds:[]},

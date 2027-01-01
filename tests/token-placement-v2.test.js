@@ -66,7 +66,7 @@ test('Actor placement writes through api.tokens.create with the existing Actor i
         y: 18.5,
         actorLink: true,
         actorDelta: null,
-        diameterMeters: 1,
+        diameterMeters: 1.5,
         rotation: 0,
         elevationMeters: 0,
         visibility: null,

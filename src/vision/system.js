@@ -688,6 +688,13 @@ export function createVisionFogSystem() {
           const { signature, source, requestedAt, stateRevision, feedbackRecorded } = feedback;
           return { signature, source: structuredClone(source), requestedAt, stateRevision, rendered: feedbackRecorded === true };
         },
+        routeKnowledge(){
+          const audience=liveVisionState({animated:false});
+          const scene=runtimeScene(visionState());
+          const floor=api.floors?.getActiveFloorId?.();
+          const rows=exploredRows(normalizeFogState(scene?.fog),audience?.partyIds||[],floor);
+          return (x,y)=>rows.get(String(y))?.some(([a,b])=>x>=a&&x<=b)===true;
+        },
         getExplored(partyId) {
           return structuredClone(normalizeFogState(runtimeScene(visionState())?.fog).exploredByParty[String(partyId)] || { rows: {} });
         },

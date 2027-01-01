@@ -38,17 +38,24 @@ function stableVariant(value, count) {
   return (hash >>> 0) % count;
 }
 
-export function resolveRuinsResource(feature, artAssets = {}, severe = false) {
-  const ruins = artAssets?.ruins || {};
-  const style = (feature?.ruinAssetId ? ruins[feature.ruinAssetId] : undefined)
-    ?? ruins[feature?.ruinStyle]
-    ?? ruins[feature?.category];
-  const configured = severe ? style?.severe ?? style?.normal : style?.normal;
-  const resource = typeof configured === 'string' ? { url: configured } : configured;
-  if (resource?.url) return resource;
-  const atlas = artAssets?.rubbleAtlas;
-  if (atlas?.url && feature?.category === 'building') return atlas;
-  return null;
+export function ruinsResources(feature, artAssets = {}, severe = false) {
+  const {ruins = {}, rubbleAtlas} = artAssets || {};
+  const candidates = [];
+  const add = value => {
+    const resource = typeof value === 'string' ? {url:value} : value;
+    if (resource?.url && !candidates.some(r => r.url === resource.url)) candidates.push(resource);
+  };
+  for (const key of [feature?.ruinAssetId, feature?.ruinStyle, feature?.category]) {
+    if (!key) continue;
+    if (severe) add(ruins?.[key]?.severe);
+    add(ruins?.[key]?.normal);
+  }
+  if (feature?.category === 'building') add(rubbleAtlas);
+  return candidates;
+}
+
+export function resolveRuinsResource(...args) {
+  return ruinsResources(...args)[0] ?? null;
 }
 
 /** Always lay the same texture over the original object, even when only one corner is damaged. */

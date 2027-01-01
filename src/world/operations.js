@@ -1,3 +1,4 @@
+import {freeAction} from '../interaction/free-action.js';
 import { bindWorldRules } from '../ruleset/context.js';
 import { deriveWorldOperations } from "./operation-intents.js";
 export { deriveWorldOperations } from "./operation-intents.js";
@@ -13,7 +14,7 @@ import { normalizeStatusDefinition, stableHash } from '../status/model.js';
 import { guardedResolution, retainOldResolutions } from './settlements.js';
 import { resetFields } from '../scene/field-config.js';
 import { editField, fieldBatch, needsFieldBatch, checkFieldTurn } from '../scene/field-session.js';
-import { applyMovementTriggers, changeTrigger } from '../scene/triggers.js';
+import { firstPartyEntry, applyMovementTriggers, changeTrigger } from '../scene/triggers.js';
 import { applyPartyRequest, playerSceneId, routeMessage, validateGroups } from './scene-parties.js';
 import { applySceneArea, undoSceneArea } from '../scene/area-resolution.js';
 import { normalizeSceneLights } from '../vision/lighting-model.js';
@@ -173,6 +174,7 @@ const OPERATION_TYPES = new Set([
   'scene.maneuver',
   'scene.weapon',
   'scene.ability',
+  'scene.freeAction',
   'scene.groupCheck',
   'scene.spell.undo',
   'scene.reset',
@@ -616,7 +618,7 @@ function pruneCombatReferences(state) {
 function mergeRuntimeToken(canonical, runtime) {
   if (!runtime || String(runtime.id ?? '') !== String(canonical.id ?? '')) return clone(canonical);
   const next = clone(canonical);
-  for (const key of ['actorLink', 'actorDelta', 'diameterMeters', 'rotation', 'elevationMeters', 'movement', 'light', 'controllerUserIds', 'visibility', 'vision', 'locked', 'showName', 'effects']) {
+  for (const key of ['actorLink', 'actorDelta', 'sizeProfileVersion', 'diameterMeters', 'rotation', 'elevationMeters', 'movement', 'light', 'controllerUserIds', 'visibility', 'vision', 'locked', 'showName', 'effects']) {
     if (runtime[key] !== undefined) next[key] = clone(runtime[key]);
   }
   return next;
@@ -825,6 +827,22 @@ function applyCanonicalOperation(state, operation, context = {}) {
   if (player && ['token.move', 'token.movePath', 'token.slabDrop', 'token.undoMove', 'window.traverse'].includes(type)
     && sceneById(world, payload.sceneId).settings?.partyMovementLocked === true) {
     fail('GM 已锁定队伍移动', 'party_movement_locked');
+  }
+
+  if (['token.move','token.movePath','window.traverse'].includes(type)){
+    const combat=state.preferences.combatSystem?.combat;
+    if(combat?.state==='active'){
+      const current=combat.combatants?.[combat.turnIndex];
+      if(!current?.tokenId || current.tokenId!==payload.tokenId ||
+        type==='token.movePath' && payload.tokenIds?.length!==1)
+        fail('战斗中仅当前棋子可单独移动','combat_turn_locked');
+      const scene=sceneById(world,payload.sceneId);
+      const actor=scene.tokens.find(t=>t.id===payload.tokenId)?.actorId;
+      if(!actor||actor!==current.actorId||!world.actors.some(a=>a.id===actor)||
+          !context.validateTokenMovePath||!context.ruleset?.combat?.actionBudget||
+          world.ruleset?.id!==context.ruleset.id||world.ruleset?.version!==context.ruleset.version)
+        fail('缺少有效战斗绑定或移动策略','movement_policy_missing');
+    }
   }
 
   if (type === 'actor.itemLight') {
@@ -1362,6 +1380,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const index = (world.actors || []).findIndex(actor => String(actor?.id ?? '') === actorId);
     if (index < 0) fail(`Unknown Actor: ${actorId}`, 'actor_not_found');
     const tokenIds = [];
+    const owed=context.ruleset?.combat?.pendingObligation;
+    if(owed&&(owed(world.actors[index])||world.scenes.some(s=>s.tokens.some(t=>t.actorId===actorId&&owed(t.actorDelta)))))
+      fail('请先结清持续状态','pending_obligation');
     for (const scene of world.scenes || []) {
       const removed = (scene.tokens || []).filter(token => String(token?.actorId ?? '') === actorId);
       removed.forEach(token => {
@@ -1378,6 +1399,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const scene = sceneById(world, payload.sceneId);
     if (type === 'token.create' || type === 'token.upsert') {
       const token = clone(object(payload.token, `${type}.token`));
+      if (token.sizeProfileVersion !== undefined &&
+          (token.sizeProfileVersion !== 2 || ![1,1.5,5,10,20].includes(token.diameterMeters)))
+        fail('未知体型版本或无效直径','invalid_size_profile');
       const tokenId = identifier(token.id, 'token.id');
       const actorId = identifier(token.actorId, 'token.actorId');
       const actor = actorById(world, actorId).actor;
@@ -1401,6 +1425,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       }));
       if (!waypoints.length || waypoints.length > 64) fail('token.movePath requires 1-64 waypoints', 'world_operation_limit');
       const expectedOrigins = plainObject(payload.expectedOrigins) ? payload.expectedOrigins : {};
+      if (payload.journey && !context.verifiedJourney) fail('需要宿主确认长程计划','journey_unavailable');
       const leaderRecord = tokenById(scene, leaderId);
       if (leaderRecord.token.placement !== 'map') fail('Movement leader is not on the map', 'token_not_on_map');
       const leaderOrigin = { x: Number(leaderRecord.token.x), y: Number(leaderRecord.token.y), elevationMeters: Number(leaderRecord.token.elevationMeters) || 0 };
@@ -1438,6 +1463,14 @@ function applyCanonicalOperation(state, operation, context = {}) {
             fail(`Token ${tokenId} waypoint ${index + 1} is outside the Scene`, 'movement_out_of_bounds');
           }
         }
+        if (payload.journey && context.verifiedJourney) {
+          const remaining = payload.journey.points.slice(payload.journey.seq).map(p=>({
+            x:p.x+offset.x,y:p.y+offset.y,elevationMeters:origin.elevationMeters
+          }));
+          const whole=context.validateTokenMovePath({state,world,scene,token,origin:clone(origin),
+            waypoints:remaining,movementMode:payload.movementMode,checkLanding:true});
+          if (!whole?.valid) fail('剩余路线不可用',whole?.code||'path_blocked');
+        }
         const validation = context.validateTokenMovePath?.({
           state, world, scene, token, origin: clone(origin), waypoints: clone(route), method: payload.method, checkLanding: true,
           movementMode: payload.movementMode, verticalAction: payload.verticalAction,
@@ -1451,18 +1484,42 @@ function applyCanonicalOperation(state, operation, context = {}) {
         }
         return { ...record, tokenId, origin, route, validation };
       });
+      if (records.length > 1 && scene.triggers?.some(t => t.enabled)) {
+        const stop = firstPartyEntry(world, scene, records);
+        if (stop) {
+          const {index,t} = stop;
+          for (const record of records) {
+            const a = record.route[index-1] || record.origin, b = record.route[index];
+            if (!b || record.route.length !== waypoints.length) fail('路径分层不一致','path_blocked');
+            const u = Math.min(1, t + 1e-7 / Math.max(1, Math.hypot(b.x-a.x,b.y-a.y)));
+            const dest = {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,elevationMeters:a.elevationMeters};
+            const prefix = [...record.route.slice(0,index),dest];
+            const value = reprice(context,state,world,scene,world.actors,record.token,prefix,payload);
+            record.route = value?.supportedRoute || prefix;
+            record.validation = value;
+          }
+        }
+      }
       const batch=scene.fields?.length||scene.fieldTasks?.length?fieldBatch(state,scene,operationMapForScene(context,scene),context,'move'):null;
       const priorActors=batch&&world.actors.slice();
+      if(batch && records.length>1)batch.moveParty(records,payload.movementMode||'walk');
       for (const record of records) {
         if(batch) {
           const token={...record.token};
-          const short=batch.move(record.token,record.route,record.validation?.movementMode||payload.movementMode||'walk',false,record.validation?.contactRoute);
+          const short=records.length>1?record.partyPrefix:batch.move(record.token,record.route,record.validation?.movementMode||payload.movementMode||'walk',false,record.validation?.contactRoute);
           if(short){
             record.route=short;
             record.validation=reprice(context,state,world,scene,priorActors,token,short,payload);
           }
         }
         const destination = record.route.at(-1);
+        if (payload.journey && record.validation?.movementState) {
+          const spentMeters = record.validation.costMeters + (context.journeyCosts?.[record.tokenId] || 0);
+          const cap=scene.settings?.movementBudgetMetersPerTurn;
+          if (scene.settings?.explorationMode!=='free' && cap!=null && spentMeters>cap+1e-9)
+            fail('长程累计耗费超出限制','movement_budget_exceeded');
+          record.validation={...record.validation,movementState:{...record.validation.movementState,spentMeters}};
+        }
         scene.tokens[record.index] = {
           ...record.token,
           placement: 'map', x: destination.x, y: destination.y,
@@ -1573,7 +1630,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
           fail('Movement destination is outside the Scene', 'movement_out_of_bounds');
         }
       }
-      const validation = context.validateTokenMovePath?.({ state, world, scene, token,
+      if ((payload.passageId!=null || /^(?:stairs|pit|chimney)-/.test(payload.verticalAction)) && !context.validateTokenMovePath)
+        fail('当前环境无法验证通道', 'invalid_passage_destination');
+      const validation = context.validateTokenMovePath?.({ state, world, scene, token, passageId:payload.passageId,
         origin: { x: token.x, y: token.y, elevationMeters: token.elevationMeters }, destination: next, operationType: type, checkLanding: true,
         movementMode: payload.movementMode, verticalAction: payload.verticalAction });
       if (validation === false || validation?.valid === false) {
@@ -1587,7 +1646,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
       if(batch){
         const actors=world.actors.slice(),original={...token};
         const short=batch.move(token,validation?.supportedRoute||[next],validation?.movementMode||payload.movementMode||'walk',
-          type==='token.reposition'||payload.verticalAction==='pit-jump'||payload.verticalAction==='pit-climb',validation?.contactRoute);
+          type==='token.reposition'||payload.passageId!=null||payload.verticalAction==='pit-jump'||payload.verticalAction==='pit-climb',validation?.contactRoute);
         if(short){
           const changed=reprice(context,state,world,scene,actors,original,short,payload);
           Object.assign(next,short.at(-1));
@@ -1627,6 +1686,9 @@ function applyCanonicalOperation(state, operation, context = {}) {
       return { action: type, sceneId: String(scene.id), tokenId: String(token.id) };
     }
     if (type === 'token.delete') {
+      const owed=context.ruleset?.combat?.pendingObligation;
+      if(owed&&owed(token.actorLink===false?token.actorDelta:world.actors.find(a=>a.id===token.actorId)))
+        fail('请先结清持续状态','pending_obligation');
       detachTokenAnchors(scene, token);
       scene.tokens.splice(index, 1);
       return { action: type, sceneId: String(scene.id), tokenId: String(token.id), actorId: String(token.actorId) };
@@ -1771,6 +1833,11 @@ function applyCanonicalOperation(state, operation, context = {}) {
       resetScope: type === 'scene.clear' ? 'scene' : 'environment' };
   }
 
+  if (type === 'scene.freeAction') {
+    const scene=activeScene(world);
+    return freeAction(state,scene,operationMapForScene(context,scene),payload,context,
+      op=>guardedResolution(state,op,()=>applyCanonicalOperation(state,op,context)));
+  }
   if (type === 'scene.groupCheck') {
     // Resolve on the transaction draft, after preceding buffs, movements or equipment changes.
     if (!['gm', 'offline'].includes(context.source?.role)) fail('仅 GM 可以发起团检', 'group_check_gm_only');
@@ -1875,13 +1942,21 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const scene = sceneById(world, payload.sceneId);
     const patch = object(payload.patch, 'scene.settings.patch.patch');
     const allowed = new Set([
-      'gridVisible', 'lineOfSightEnabled', 'movementBudgetMetersPerTurn', 'partyMovementLocked',
+      'gridVisible', 'lineOfSightEnabled', 'movementBudgetMetersPerTurn', 'partyMovementLocked','explorationMode',
       'defaultDoorInteractionRangeMeters', 'distanceUnit', 'ambientMode', 'defaultMaxVisionMeters',
     ]);
     for (const key of Object.keys(patch)) {
       if (!allowed.has(key)) fail(`Unsupported Scene setting: ${key}`, 'scene_setting_forbidden');
     }
     const next = { ...(plainObject(scene.settings) ? scene.settings : {}) };
+    if (Object.hasOwn(patch,'explorationMode')||Object.hasOwn(patch,'movementBudgetMetersPerTurn')){
+      if(player || !['gm','offline'].includes(context.source?.role??'offline')||state.preferences.combatSystem?.combat?.state==='active')
+        fail('仅 GM 可在探索时修改移动策略','movement_policy_locked');
+      const limit=Object.hasOwn(patch,'movementBudgetMetersPerTurn')?patch.movementBudgetMetersPerTurn:next.movementBudgetMetersPerTurn;
+      next.explorationMode=Object.hasOwn(patch,'explorationMode')?patch.explorationMode:limit==null?'free':'limited';
+      if(!['free','limited'].includes(next.explorationMode)||next.explorationMode==='limited'&&(!Number.isFinite(limit)||limit<0))
+        fail('受限探索需要有效额度','scene_setting_invalid');
+    }
     if (Object.hasOwn(patch, 'partyMovementLocked')) {
       if (!['offline', 'gm'].includes(context.source?.role)) fail('只有 GM 可以锁定队伍移动', 'party_movement_gm_only');
       if (typeof patch.partyMovementLocked !== 'boolean') fail('队伍锁必须为布尔值', 'scene_setting_invalid');
@@ -1972,11 +2047,14 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const resolved = resolveWindowTraversal({ scene, token, feature, mapPackage, source: context.source || {} });
     if (!resolved.valid) fail(resolved.reason, resolved.code);
     if (resolved.kind === 'same-map') {
+      const move = context.validateTokenMovePath?.({state,world,scene,token,origin:token,
+        waypoints:[resolved.to],movementMode:'walk',operationType:'window.traverse',checkLanding:true});
+      if (move === false || move?.valid === false) fail(move?.reason || '翻窗超出移动限制',move?.code || 'path_blocked');
       const batch=scene.fields?.length||scene.fieldTasks?.length?fieldBatch(state,scene,mapPackage,context,'window'):null;
       batch?.move(token,[resolved.to],'walk',true);
       scene.tokens = scene.tokens.map((item, idx) => (
         idx === tokenEntry.index
-          ? { ...item, placement: 'map', x: resolved.to.x, y: resolved.to.y, floorId: resolved.to.floorId }
+          ? { ...item, placement: 'map', x: resolved.to.x, y: resolved.to.y, floorId: resolved.to.floorId, ...(move?.movementState && {movement:clone(move.movementState)}) }
           : item
       ));
       updateTokenAnchors(scene, tokenId, resolved.to);
@@ -2284,6 +2362,16 @@ function applyCanonicalOperation(state, operation, context = {}) {
     const combat=state.preferences.combatSystem.combat;
     const first=combat?.combatants?.[combat.turnIndex??0]?.tokenId;
     const local=activeScene(world);
+    const owed=context.ruleset?.combat?.pendingObligation;
+    if(owed&&previous?.state==='active'){
+      for(const {tokenId} of previous.combatants||[]){
+        if(combat?.state==='active'&&combat.id===previous.id&&combat.round===previous.round&&
+          combat.combatants?.some(c=>c.tokenId===tokenId))continue;
+        const t=local.tokens.find(t=>t.id===tokenId);
+        if(t&&owed(t.actorLink===false?t.actorDelta:world.actors.find(a=>a.id===t.actorId)))
+          fail('请先结清持续状态','pending_obligation');
+      }
+    }
     if(first&&combat.state==='active'&&previous?.state!=='active'&&local.fields?.length)
       checkFieldTurn(state,local,operationMapForScene(context,local),context,null,first,false);
     return { action: type };
@@ -2345,6 +2433,7 @@ function applyCanonicalOperation(state, operation, context = {}) {
   if (type === 'chat.append') {
     if (payload.data?.kind === 'action-resolution' && (payload.data.groundIntent || payload.data.ground || payload.data.undoSnapshot?.ground))
       fail('地图施法战报由宿主生成。', 'invalid_chat');
+    if (payload.data?.kind === 'free-action') fail('自由行动由宿主生成','invalid_chat');
     if (payload.data?.kind === 'field-result') fail('区域战报由宿主结算生成。', 'invalid_chat');
     const text = String(payload.text || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 4_000);
     if (!text) fail('chat.append requires non-empty text', 'invalid_chat');

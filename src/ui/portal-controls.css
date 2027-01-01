@@ -52,3 +52,6 @@
   cursor:pointer;
 }
 .rpgmap-template-pin-btn.active { background:#8a5a10; color:#fff; border-color:#694309; }
+
+/* Small-scale portal buttons must not swallow a two-finger zoom or a pawn click. */
+.rpg-overview .rpgmap-portal-icon-host { display:none; }

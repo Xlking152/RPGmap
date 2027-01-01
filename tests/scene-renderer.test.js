@@ -991,3 +991,20 @@ test('stock wide doors swing on their own axes, carry scars and restore printed 
     assert.equal(group.querySelector('[data-joinery="leaf"]'),null);
   }
 });
+
+test('debris keeps authored object, map, material and static fallbacks in order on image errors', t=>{
+  for(const material of ['stone','wood']){
+    const key=material==='stone'?'rubbleStone':'rubbleWood';
+    const wall={...feature('wall','wall'),destructible:{material},ruinAssetId:'special'};
+    const f=fixture(t,[wall],{ruins:{special:{normal:'object.webp'},wall:{normal:'map.webp'}},
+      decals:{rubbleStone:'rubbleStone.webp',rubbleWood:'rubbleWood.webp'}});
+    f.setEvents([damage('whole',{objectIds:['wall']})]);f.renderer.render();
+    const g=f.ruin('wall');
+    for(const url of ['object.webp','map.webp',key+'.webp']){
+      const image=g.querySelectorAll('image').at(-1);
+      assert.equal(image.getAttribute('href'),url);
+      image.dispatchEvent({type:'error'});
+    }
+    assert.equal(g.querySelector('rect').getAttribute('fill'),'url(#scene-ruin-texture)');
+  }
+});

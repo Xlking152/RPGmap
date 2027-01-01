@@ -1,0 +1,1954 @@
+{
+  "entries": [
+    {
+      "id": "yamen-main-hall",
+      "entry": "enter-yamen-main-hall"
+    },
+    {
+      "id": "yamen-rear-hall",
+      "entry": "enter-yamen-rear-hall"
+    },
+    {
+      "id": "yamen-office-west",
+      "entry": "enter-yamen-office-west"
+    },
+    {
+      "id": "yamen-office-east",
+      "entry": "enter-yamen-office-east"
+    },
+    {
+      "id": "barracks-01",
+      "entry": "enter-barracks-01"
+    },
+    {
+      "id": "barracks-02",
+      "entry": "enter-barracks-02"
+    },
+    {
+      "id": "barracks-03",
+      "entry": "enter-barracks-03"
+    },
+    {
+      "id": "barracks-04",
+      "entry": "enter-barracks-04"
+    },
+    {
+      "id": "barracks-05",
+      "entry": "enter-barracks-05"
+    },
+    {
+      "id": "barracks-06",
+      "entry": "enter-barracks-06"
+    },
+    {
+      "id": "granary-01",
+      "entry": "enter-granary-01"
+    },
+    {
+      "id": "granary-02",
+      "entry": "enter-granary-02"
+    },
+    {
+      "id": "granary-03",
+      "entry": "enter-granary-03"
+    },
+    {
+      "id": "granary-04",
+      "entry": "enter-granary-04"
+    },
+    {
+      "id": "granary-05",
+      "entry": "enter-granary-05"
+    },
+    {
+      "id": "granary-06",
+      "entry": "enter-granary-06"
+    },
+    {
+      "id": "stable-01",
+      "entry": "enter-stable-01"
+    },
+    {
+      "id": "stable-02",
+      "entry": "enter-stable-02"
+    },
+    {
+      "id": "stable-03",
+      "entry": "enter-stable-03"
+    },
+    {
+      "id": "workshop-01",
+      "entry": "enter-workshop-01"
+    },
+    {
+      "id": "workshop-02",
+      "entry": "enter-workshop-02"
+    },
+    {
+      "id": "workshop-03",
+      "entry": "enter-workshop-03"
+    },
+    {
+      "id": "workshop-04",
+      "entry": "enter-workshop-04"
+    },
+    {
+      "id": "workshop-05",
+      "entry": "enter-workshop-05"
+    },
+    {
+      "id": "market-office",
+      "entry": "enter-market-office"
+    },
+    {
+      "id": "market-storehouse",
+      "entry": "enter-market-storehouse"
+    },
+    {
+      "id": "market-shop-01",
+      "entry": "enter-market-shop-01"
+    },
+    {
+      "id": "market-shop-02",
+      "entry": "enter-market-shop-02"
+    },
+    {
+      "id": "market-shop-03",
+      "entry": "enter-market-shop-03"
+    },
+    {
+      "id": "market-shop-05",
+      "entry": "enter-market-shop-05"
+    },
+    {
+      "id": "market-shop-06",
+      "entry": "enter-market-shop-06"
+    },
+    {
+      "id": "market-shop-07",
+      "entry": "enter-market-shop-07"
+    },
+    {
+      "id": "market-shop-08",
+      "entry": "enter-market-shop-08"
+    },
+    {
+      "id": "market-shop-09",
+      "entry": "enter-market-shop-09"
+    },
+    {
+      "id": "market-shop-10",
+      "entry": "enter-market-shop-10"
+    },
+    {
+      "id": "chenghuang-temple-compound",
+      "entry": "enter-chenghuang-temple-compound"
+    },
+    {
+      "id": "residence-01",
+      "entry": "enter-residence-01"
+    },
+    {
+      "id": "residence-02",
+      "entry": "enter-residence-02"
+    },
+    {
+      "id": "residence-03",
+      "entry": "enter-residence-03"
+    },
+    {
+      "id": "residence-04",
+      "entry": "enter-residence-04"
+    },
+    {
+      "id": "residence-05",
+      "entry": "enter-residence-05"
+    },
+    {
+      "id": "residence-06",
+      "entry": "enter-residence-06"
+    },
+    {
+      "id": "residence-07",
+      "entry": "enter-residence-07"
+    },
+    {
+      "id": "residence-08",
+      "entry": "enter-residence-08"
+    },
+    {
+      "id": "residence-09",
+      "entry": "enter-residence-09"
+    },
+    {
+      "id": "residence-10",
+      "entry": "enter-residence-10"
+    },
+    {
+      "id": "residence-11",
+      "entry": "enter-residence-11"
+    },
+    {
+      "id": "residence-12",
+      "entry": "enter-residence-12"
+    },
+    {
+      "id": "residence-13",
+      "entry": "enter-residence-13"
+    },
+    {
+      "id": "residence-14",
+      "entry": "enter-residence-14"
+    },
+    {
+      "id": "residence-15",
+      "entry": "enter-residence-15"
+    },
+    {
+      "id": "residence-16",
+      "entry": "enter-residence-16"
+    },
+    {
+      "id": "residence-17",
+      "entry": "enter-residence-17"
+    },
+    {
+      "id": "residence-18",
+      "entry": "enter-residence-18"
+    }
+  ],
+  "targets": [
+    {
+      "id": "yamen-main-hall",
+      "block": "西南官坊",
+      "entry": "enter-yamen-main-hall",
+      "point": [
+        2768.7,
+        2660.87
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          7.5
+        ],
+        [
+          6,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "公案",
+        "案牍房"
+      ]
+    },
+    {
+      "id": "yamen-rear-hall",
+      "block": "西南官坊",
+      "entry": "enter-yamen-rear-hall",
+      "point": [
+        2747.35,
+        2496.88
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          7.5
+        ],
+        [
+          8,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "公案",
+        "案牍房"
+      ]
+    },
+    {
+      "id": "yamen-office-west",
+      "block": "西南官坊",
+      "entry": "enter-yamen-office-west",
+      "point": [
+        2493.1,
+        2612.79
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          7.5
+        ],
+        [
+          10,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "公案",
+        "案牍房"
+      ]
+    },
+    {
+      "id": "yamen-office-east",
+      "block": "西南官坊",
+      "entry": "enter-yamen-office-east",
+      "point": [
+        2941.1,
+        2604.79
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          7.5
+        ],
+        [
+          12,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "公案",
+        "案牍房"
+      ]
+    },
+    {
+      "id": "barracks-01",
+      "block": "西北军坊",
+      "entry": "enter-barracks-01",
+      "point": [
+        2271.25,
+        1814.84
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          7.5
+        ],
+        [
+          6,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "点名厅",
+        "军械间"
+      ]
+    },
+    {
+      "id": "barracks-02",
+      "block": "西北军坊",
+      "entry": "enter-barracks-02",
+      "point": [
+        2532.7,
+        1791.94
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          7.5
+        ],
+        [
+          8,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "点名厅",
+        "军械间"
+      ]
+    },
+    {
+      "id": "barracks-03",
+      "block": "西北军坊",
+      "entry": "enter-barracks-03",
+      "point": [
+        2795.5,
+        1758.97
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          7.5
+        ],
+        [
+          10,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "点名厅",
+        "军械间"
+      ]
+    },
+    {
+      "id": "barracks-04",
+      "block": "西北军坊",
+      "entry": "enter-barracks-04",
+      "point": [
+        2261,
+        1944.9
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          7.5
+        ],
+        [
+          12,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "点名厅",
+        "军械间"
+      ]
+    },
+    {
+      "id": "barracks-05",
+      "block": "西北军坊",
+      "entry": "enter-barracks-05",
+      "point": [
+        2521.23,
+        1931.99
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          14,
+          7.5
+        ],
+        [
+          14,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "点名厅",
+        "军械间"
+      ]
+    },
+    {
+      "id": "barracks-06",
+      "block": "西北军坊",
+      "entry": "enter-barracks-06",
+      "point": [
+        2786.25,
+        1907.94
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          8.5
+        ],
+        [
+          6,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "点名厅",
+        "军械间"
+      ]
+    },
+    {
+      "id": "granary-01",
+      "block": "东北市坊",
+      "entry": "enter-granary-01",
+      "point": [
+        3656.47,
+        1689.97
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          7.5
+        ],
+        [
+          6,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "验粮间",
+        "储粮间"
+      ]
+    },
+    {
+      "id": "granary-02",
+      "block": "东北市坊",
+      "entry": "enter-granary-02",
+      "point": [
+        3803.62,
+        1724.52
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          7.5
+        ],
+        [
+          8,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "验粮间",
+        "储粮间"
+      ]
+    },
+    {
+      "id": "granary-03",
+      "block": "东北市坊",
+      "entry": "enter-granary-03",
+      "point": [
+        3657.27,
+        1821.99
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          7.5
+        ],
+        [
+          10,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "验粮间",
+        "储粮间"
+      ]
+    },
+    {
+      "id": "granary-04",
+      "block": "东北市坊",
+      "entry": "enter-granary-04",
+      "point": [
+        3821.71,
+        1864.78
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          7.5
+        ],
+        [
+          12,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "验粮间",
+        "储粮间"
+      ]
+    },
+    {
+      "id": "granary-05",
+      "block": "东北市坊",
+      "entry": "enter-granary-05",
+      "point": [
+        3666.73,
+        1958.99
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          14,
+          7.5
+        ],
+        [
+          14,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "验粮间",
+        "储粮间"
+      ]
+    },
+    {
+      "id": "granary-06",
+      "block": "东北市坊",
+      "entry": "enter-granary-06",
+      "point": [
+        3818.6,
+        1978.85
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          8.5
+        ],
+        [
+          6,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "验粮间",
+        "储粮间"
+      ]
+    },
+    {
+      "id": "stable-01",
+      "block": "西北军坊",
+      "entry": "enter-stable-01",
+      "point": [
+        2303.29,
+        2131.97
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          7.5
+        ],
+        [
+          6,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "鞍具间",
+        "草料间"
+      ]
+    },
+    {
+      "id": "stable-02",
+      "block": "西北军坊",
+      "entry": "enter-stable-02",
+      "point": [
+        2592.62,
+        2106.93
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          7.5
+        ],
+        [
+          8,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "鞍具间",
+        "草料间"
+      ]
+    },
+    {
+      "id": "stable-03",
+      "block": "西北军坊",
+      "entry": "enter-stable-03",
+      "point": [
+        2870.18,
+        2033.82
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          7.5
+        ],
+        [
+          10,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "鞍具间",
+        "草料间"
+      ]
+    },
+    {
+      "id": "workshop-01",
+      "block": "西南官坊",
+      "entry": "enter-workshop-01",
+      "point": [
+        2251.32,
+        2562.53
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          7.5
+        ],
+        [
+          6,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "作场",
+        "备料间"
+      ]
+    },
+    {
+      "id": "workshop-02",
+      "block": "西南官坊",
+      "entry": "enter-workshop-02",
+      "point": [
+        2454.62,
+        2539.89
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          7.5
+        ],
+        [
+          8,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "作场",
+        "备料间"
+      ]
+    },
+    {
+      "id": "workshop-03",
+      "block": "西南官坊",
+      "entry": "enter-workshop-03",
+      "point": [
+        2263.09,
+        2728.74
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          7.5
+        ],
+        [
+          10,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "作场",
+        "备料间"
+      ]
+    },
+    {
+      "id": "workshop-04",
+      "block": "西南官坊",
+      "entry": "enter-workshop-04",
+      "point": [
+        2376.47,
+        2847.2
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          7.5
+        ],
+        [
+          12,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "作场",
+        "备料间"
+      ]
+    },
+    {
+      "id": "workshop-05",
+      "block": "西南官坊",
+      "entry": "enter-workshop-05",
+      "point": [
+        2630.48,
+        2869.66
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          14,
+          7.5
+        ],
+        [
+          14,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "作场",
+        "备料间"
+      ]
+    },
+    {
+      "id": "market-office",
+      "block": "东北市坊",
+      "entry": "enter-market-office",
+      "point": [
+        3605.28,
+        2048.9
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          7.5
+        ],
+        [
+          6,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "交引厅",
+        "账房"
+      ]
+    },
+    {
+      "id": "market-storehouse",
+      "block": "东北市坊",
+      "entry": "enter-market-storehouse",
+      "point": [
+        3805.49,
+        2076.72
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          7.5
+        ],
+        [
+          8,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "卸货场",
+        "栈房"
+      ],
+      "service": {
+        "id": "service-market-storehouse",
+        "entry": "service-market-storehouse",
+        "point": [
+          3810,
+          2000
+        ]
+      }
+    },
+    {
+      "id": "market-shop-01",
+      "block": "东北市坊",
+      "entry": "enter-market-shop-01",
+      "point": [
+        3171.57,
+        1692.84
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          7.5
+        ],
+        [
+          6,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "铺面",
+        "后库"
+      ],
+      "service": {
+        "id": "service-market-shop-01",
+        "entry": "service-market-shop-01",
+        "point": [
+          3168,
+          1612
+        ]
+      }
+    },
+    {
+      "id": "market-shop-02",
+      "block": "东北市坊",
+      "entry": "enter-market-shop-02",
+      "point": [
+        3194.09,
+        1813.95
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          7.5
+        ],
+        [
+          8,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "铺面",
+        "后库"
+      ],
+      "service": {
+        "id": "service-market-shop-02",
+        "entry": "service-market-shop-02",
+        "point": [
+          3192,
+          1734
+        ]
+      }
+    },
+    {
+      "id": "market-shop-03",
+      "block": "东北市坊",
+      "entry": "enter-market-shop-03",
+      "point": [
+        3159.57,
+        1945.84
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          7.5
+        ],
+        [
+          10,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "铺面",
+        "后库"
+      ],
+      "service": {
+        "id": "service-market-shop-03",
+        "entry": "service-market-shop-03",
+        "point": [
+          3156,
+          1865
+        ]
+      }
+    },
+    {
+      "id": "market-shop-05",
+      "block": "东北市坊",
+      "entry": "enter-market-shop-05",
+      "point": [
+        3513.67,
+        1681.98
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          7.5
+        ],
+        [
+          12,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "铺面",
+        "后库"
+      ],
+      "service": {
+        "id": "service-market-shop-05",
+        "entry": "service-market-shop-05",
+        "point": [
+          3515,
+          1604
+        ]
+      }
+    },
+    {
+      "id": "market-shop-06",
+      "block": "东北市坊",
+      "entry": "enter-market-shop-06",
+      "point": [
+        3511.34,
+        1815.99
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          14,
+          7.5
+        ],
+        [
+          14,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "铺面",
+        "后库"
+      ],
+      "service": {
+        "id": "service-market-shop-06",
+        "entry": "service-market-shop-06",
+        "point": [
+          3512,
+          1738
+        ]
+      }
+    },
+    {
+      "id": "market-shop-07",
+      "block": "东北市坊",
+      "entry": "enter-market-shop-07",
+      "point": [
+        3510.66,
+        1941.99
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          8.5
+        ],
+        [
+          6,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "铺面",
+        "后库"
+      ],
+      "service": {
+        "id": "service-market-shop-07",
+        "entry": "service-market-shop-07",
+        "point": [
+          3510,
+          1864
+        ]
+      }
+    },
+    {
+      "id": "market-shop-08",
+      "block": "东北市坊",
+      "entry": "enter-market-shop-08",
+      "point": [
+        3457.65,
+        2077.91
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          8.5
+        ],
+        [
+          8,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "铺面",
+        "后库"
+      ],
+      "service": {
+        "id": "service-market-shop-08",
+        "entry": "service-market-shop-08",
+        "point": [
+          3455,
+          2000
+        ]
+      }
+    },
+    {
+      "id": "market-shop-09",
+      "block": "西北军坊",
+      "entry": "enter-market-shop-09",
+      "point": [
+        2672.96,
+        2198.95
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          8.5
+        ],
+        [
+          10,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "铺面",
+        "后库"
+      ],
+      "service": {
+        "id": "service-market-shop-09",
+        "entry": "service-market-shop-09",
+        "point": [
+          2675,
+          2120
+        ]
+      }
+    },
+    {
+      "id": "market-shop-10",
+      "block": "西北军坊",
+      "entry": "enter-market-shop-10",
+      "point": [
+        2941.33,
+        2137.98
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          8.5
+        ],
+        [
+          12,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "铺面",
+        "后库"
+      ],
+      "service": {
+        "id": "service-market-shop-10",
+        "entry": "service-market-shop-10",
+        "point": [
+          2940,
+          2060
+        ]
+      }
+    },
+    {
+      "id": "chenghuang-temple-compound",
+      "block": "东北市坊",
+      "entry": "enter-chenghuang-temple-compound",
+      "point": [
+        3087.39,
+        2165.74
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          7.5
+        ],
+        [
+          6,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "献殿",
+        "神龛"
+      ]
+    },
+    {
+      "id": "residence-01",
+      "block": "西北军坊",
+      "entry": "enter-residence-01",
+      "point": [
+        2123.74,
+        2234.56
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-02",
+      "block": "西南官坊",
+      "entry": "enter-residence-02",
+      "point": [
+        2192.8,
+        2840.43
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-03",
+      "block": "西南官坊",
+      "entry": "enter-residence-03",
+      "point": [
+        2359.91,
+        2934.74
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-04",
+      "block": "西南官坊",
+      "entry": "enter-residence-04",
+      "point": [
+        2552,
+        2895
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-05",
+      "block": "东北市坊",
+      "entry": "enter-residence-05",
+      "point": [
+        3013.21,
+        1683.89
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-06",
+      "block": "西北军坊",
+      "entry": "enter-residence-06",
+      "point": [
+        2149.64,
+        1733.67
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-07",
+      "block": "东南住坊",
+      "entry": "enter-residence-07",
+      "point": [
+        3430,
+        2814
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-08",
+      "block": "东南住坊",
+      "entry": "enter-residence-08",
+      "point": [
+        3733.46,
+        2404.54
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-09",
+      "block": "东南住坊",
+      "entry": "enter-residence-09",
+      "point": [
+        3892.64,
+        2440.02
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-10",
+      "block": "东南住坊",
+      "entry": "enter-residence-10",
+      "point": [
+        3504.54,
+        2514.54
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-11",
+      "block": "东南住坊",
+      "entry": "enter-residence-11",
+      "point": [
+        3697.64,
+        2572.94
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-12",
+      "block": "东南住坊",
+      "entry": "enter-residence-12",
+      "point": [
+        3895.19,
+        2639.32
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-13",
+      "block": "东南住坊",
+      "entry": "enter-residence-13",
+      "point": [
+        3406.16,
+        2686.29
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-14",
+      "block": "东南住坊",
+      "entry": "enter-residence-14",
+      "point": [
+        3620.36,
+        2766.94
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-15",
+      "block": "东南住坊",
+      "entry": "enter-residence-15",
+      "point": [
+        3840,
+        2748
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-16",
+      "block": "东南住坊",
+      "entry": "enter-residence-16",
+      "point": [
+        3326.12,
+        2813.57
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-17",
+      "block": "东南住坊",
+      "entry": "enter-residence-17",
+      "point": [
+        3396.25,
+        2442.84
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "residence-18",
+      "block": "西北军坊",
+      "entry": "enter-residence-18",
+      "point": [
+        2163.3,
+        2012.75
+      ],
+      "rooms": [
+        "堂屋"
+      ]
+    },
+    {
+      "id": "city-wall-tower-northwest",
+      "block": "城防",
+      "entry": "enter-city-wall-tower-northwest",
+      "point": [
+        2088,
+        1652
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          7.5
+        ],
+        [
+          6,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    },
+    {
+      "id": "city-wall-tower-northeast",
+      "block": "城防",
+      "entry": "enter-city-wall-tower-northeast",
+      "point": [
+        3906,
+        1598
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          7.5
+        ],
+        [
+          8,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    },
+    {
+      "id": "city-wall-tower-southwest",
+      "block": "城防",
+      "entry": "enter-city-wall-tower-southwest",
+      "point": [
+        2210,
+        2960
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          7.5
+        ],
+        [
+          10,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    },
+    {
+      "id": "city-wall-tower-southeast",
+      "block": "城防",
+      "entry": "enter-city-wall-tower-southeast",
+      "point": [
+        3970,
+        2770
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          7.5
+        ],
+        [
+          12,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    },
+    {
+      "id": "gate-north",
+      "block": "城防",
+      "entry": "enter-gate-north",
+      "point": [
+        3364,
+        1616
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          14,
+          7.5
+        ],
+        [
+          14,
+          5.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    },
+    {
+      "id": "gate-east",
+      "block": "城防",
+      "entry": "enter-gate-east",
+      "point": [
+        3840,
+        2152
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          6,
+          8.5
+        ],
+        [
+          6,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    },
+    {
+      "id": "gate-south",
+      "block": "城防",
+      "entry": "enter-gate-south",
+      "point": [
+        3128,
+        2874
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          8,
+          8.5
+        ],
+        [
+          8,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    },
+    {
+      "id": "gate-west",
+      "block": "城防",
+      "entry": "enter-gate-west",
+      "point": [
+        2160,
+        2338
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          8.5
+        ],
+        [
+          10,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    },
+    {
+      "id": "jincheng-gatehouse",
+      "block": "城防",
+      "entry": "enter-jincheng-gatehouse",
+      "point": [
+        2970,
+        784
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          8.5
+        ],
+        [
+          12,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    },
+    {
+      "id": "yamen-gate",
+      "block": "城防",
+      "entry": "enter-yamen-gate",
+      "point": [
+        2774,
+        2712
+      ],
+      "route": [
+        [
+          10,
+          11
+        ],
+        [
+          14,
+          8.5
+        ],
+        [
+          14,
+          6.5
+        ],
+        [
+          10,
+          4.5
+        ]
+      ],
+      "rooms": [
+        "值房",
+        "器库",
+        "上层瞭台"
+      ]
+    }
+  ]
+}

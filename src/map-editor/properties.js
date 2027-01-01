@@ -41,7 +41,9 @@ export function selectionActions(ui,materials) {
       if (value === undefined) delete next[key];
       if (key==='bolted' && value) next.open=false;
       if (key==='open' && value) delete next.bolted;
-      h.replace(next);
+      if (key==='feather' && project.softEdges===undefined) {
+        h.apply({softEdges:false,objects:project.objects.map(o=>o.id===item.id ? next : o)});
+      } else h.replace(next);
     });
     const group = pair(action('复制所选',() => transform('copy')),action('旋转 90°',() => transform('rotate')));
     if (multi) {
@@ -98,8 +100,8 @@ export function selectionActions(ui,materials) {
       else if(t==='field')nodes.push(...effectControls(ui,item,patch('effect')));
       else if (t !== 'ruinZone') {
         if (t !== 'difficult') nodes.push(check('困难地形',item.difficult ?? terrainTypes[t].difficult,patch('difficult')));
-        if (!terrainTypes[t].category && !['difficult','pond'].includes(t) && !item.texture && !item.backdrop) {
-          nodes.push(check('柔化地块边缘',item.feather,patch('feather')));
+        if (!terrainTypes[t].category && t!=='difficult' && !item.backdrop) {
+          nodes.push(check('柔化地块边缘',project.softEdges!==undefined && (item.feather ?? (!['hill','depression'].includes(t) && project.softEdges)),patch('feather')));
         }
       }
       nodes.push(pair(action('沿边造墙',() => edit(h => {

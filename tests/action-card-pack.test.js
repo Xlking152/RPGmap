@@ -1,3 +1,4 @@
+import { DICE_LIMITS } from '../src/dice/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -817,10 +818,11 @@ test('invalid level-based dice and caps cannot slip through a mixed import', () 
   const actor = make('barrier');
   const before = structuredClone(actor);
   const dice = { perLevels: 2, sides: 6, maxDice: 10 };
+  assert.doesNotThrow(() => service.parse(pack({ ...burst, scaling: { damage: { dice: { ...dice, maxDice: DICE_LIMITS.maxDicePerTerm } } } })));
   for (const damage of [
     { dice: { ...dice, sides: 1 } },
     { dice: { ...dice, perLevels: 0 } },
-    { dice: { ...dice, maxDice: 101 } },
+    { dice: { ...dice, maxDice: DICE_LIMITS.maxDicePerTerm + 1 } },
     { dice: { ...dice, maxDice: 1.5 } },
     { dice: { ...dice, formula: '2d8' } },
     { dice: '1d6' },

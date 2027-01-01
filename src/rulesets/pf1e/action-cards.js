@@ -4,7 +4,7 @@ import { featureCardService } from './feature-cards.js';
 import { cardShape, checkCard, createCardPackService } from '../../actions/rule-card-pack.js';
 import { MAX_ACTOR_ACTIONS, normalizeActionDefinition } from '../../actions/model.js';
 import { applyRuleCardOperation, createRuleCardService } from './rule-cards.js';
-import { pf1eActionById, pf1eActionEntries } from './action-index.js';
+import { pf1eActionById, pf1eActionEntries, originalPf1eAction } from './action-index.js';
 import { pf1eSpellEntries, pf1eSpellMetadata } from './spell-index.js';
 import { pf1eSpellProfile, spellDurationLabel, spellAutomation, spellCardPreset } from './spells.js';
 import { castingOperation, spellLevelFor } from './casting.js';
@@ -32,7 +32,12 @@ const presets = new Map(PF1E_ACTION_PRESETS.map((a) => [a.id, a]));
 const maneuvers = maneuverActions();
 const lookup = (id) => pf1eActionById(id) || presets.get(id);
 const weapon = (id) => (lookup(id)?.category === 'attack' ? lookup(id) : null);
-const sameWeapon = (a, b) => sameAction({ ...a, iconTone: b.iconTone }, b);
+function sameWeapon(a, b) {
+  const candidate = { ...a, iconTone:b.iconTone };
+  if (sameAction(candidate,b)) return true;
+  const original = originalPf1eAction(b);
+  return !!original && sameAction(candidate,original);
+}
 const named = ({ id, name }) => ({ ref: id, name });
 const asEntry = (type, ref) => ({ mode: 'active', type, ref });
 

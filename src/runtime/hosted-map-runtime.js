@@ -1,3 +1,5 @@
+// Only a loaded room needs the one-use player rejoin record.
+export { pendingPlayerMap } from '../multiplayer/session.js';
 import { startMapRuntimeBase } from './map-runtime-base.js';
 import { createMemoryStorage } from '../app/storage-adapter.js';
 import { hostedRuntimeAdapters } from '../adapters/hosted-runtime.js';

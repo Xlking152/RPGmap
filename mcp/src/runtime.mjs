@@ -1,3 +1,4 @@
+import { bindMovementId, movementKind } from '../../src/movement/operation-id.js';
 import { MAX_STATUS_DURATION } from '../../src/status/limits.js';
 import { packPlan, useCardPlan, cardReceipt } from './card-operations.mjs';
 import { affiliationTool, affiliationPlan } from './affiliation.mjs';
@@ -1472,7 +1473,7 @@ function buildToolList(schema) {
         label: { type: 'string', description: '可选，本次掷骰用途说明（如「先攻检定」「火球术伤害」）。' },
         mode: { type: 'string', enum: ['auto', ...DICE_MODES], description: '可选，结算模式：auto（默认沿用当前规则集）、raw、high-roll、low-roll、infinite-horror。' },
         target: { type: 'number', description: '可选，目标值（DC / AC / 技能值 / 所需成功数）。' },
-        threshold: { type: 'number', description: '可选，无限成功数模式下单颗 d10 成功阈值（默认 7）。' },
+        threshold: { type: 'number', description: '可选，无限成功数模式下单颗 d10 成功阈值，默认按世界规则版本。' },
         explodeOnTen: { type: 'boolean', description: '可选，无限成功数模式下是否启用 10 重骰。' },
         extraSuccessOnTen: { type: 'boolean', description: '可选，无限成功数模式下是否启用 10 附加 1 成功。' },
         postToChat: { type: 'boolean', description: '为 true 时将掷骰结果写入跑团聊天栏（event=roll）；默认 false。只读模式下不可为 true。' },
@@ -3961,6 +3962,7 @@ export function createMcpRuntime({
             world: worldV2,
             sourceScene,
             portal,
+            sourceMap,
             templateMapPackage: targetMap,
             templateScene,
           });
@@ -4019,6 +4021,7 @@ export function createMcpRuntime({
       const exitPlan = planTemplateInstanceExit({
         world: worldV2,
         leavingScene: sourceScene,
+        exitId: portal.id,
         remainingTokens,
         actorsById,
         targetScene,
@@ -4582,7 +4585,10 @@ export function createMcpRuntime({
     const sceneOrigin = { worldId: worldSnapshot?.worldId, activeSceneId: state?.preferences?.worldV2?.activeSceneId };
     const commit = async request => {
       if (isReadOnly) throw fail('只读模式禁止写入', 'mcp_readonly');
-      const operationId = `mcp-${randomUUID()}`;
+      const nonce = `mcp-${randomUUID()}`;
+      const moving = movementKind(request.operations || []);
+      if (moving) sceneOrigin.expectedRevision = worldSnapshot.revision;
+      const operationId = moving ? bindMovementId(worldSnapshot.revision, nonce) : nonce;
       const result = await commitOperations({ ...request, operationId, sceneOrigin });
       return { ...result, operationId };
     };
@@ -4647,7 +4653,7 @@ export function createMcpRuntime({
           mode: requestedMode,
           target,
           threshold,
-          explodeOnTen: args.explodeOnTen === true,
+          ...(args.explodeOnTen!==undefined && {explodeOnTen: args.explodeOnTen === true}),
           extraSuccessOnTen: args.extraSuccessOnTen === true,
           rng: randomInt,
         });

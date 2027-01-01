@@ -1,0 +1,28 @@
+{
+  "id": "kit-bazaar-money",
+  "purpose": "铜钱衡案",
+  "material": "wood",
+  "source": "素材库/兰州坊市外观/v1/landmark.png",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    1.08,
+    1
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "sourceSha256": "4de8cb1c824563ef1a384333ac5d1eab01ab4a2f09b173751813a6845e19f6f6",
+  "sourceFrame": [
+    421,
+    848,
+    401,
+    368
+  ],
+  "state": "static",
+  "sha256": "b2693a0cd404da557a5e24b9d89c86b1588ef4683a84cd6625b0399c2e074bc4"
+}

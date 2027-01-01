@@ -222,12 +222,12 @@ export default defineConfig(({ command }) => ({
               // Shared by the card reader, character sheet and library. A
               // single text catalogue avoids fetching each tiny panel.
               name: 'compendium-items',
-              test: /[\\/]src[\\/]ui[\\/](?:compendium[\\/](?:view|directory|transfer|preferences)|cards[\\/](?:context|download))\.js$/,
+              test: /[\\/]src[\\/]ui[\\/](?:compendium[\\/](?:view|directory|transfer|preferences|icon-captions)|cards[\\/](?:context|download|inputs|passive-preview))\.js$/,
               includeDependenciesRecursively: false,
             },
             {
               name: 'card-reader',
-              test: /[\\/]src[\\/]ui[\\/]cards[\\/](?:detail|reader(?:-[a-z]+)?)\.js$/,
+              test: /[\\/]src[\\/]ui[\\/]cards[\\/](?:detail|exchange|reader(?:-[a-z]+)?)\.js$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -254,7 +254,7 @@ export default defineConfig(({ command }) => ({
               // The map can request portal/floor controls on its first frame.
               // Keep their imports independent of sheets, audio and journals.
               name: 'lazy-runtime-tools',
-              test: /[\\/]src[\\/](?:ui[\\/](?:lazy-runtime-tools|icon-picker|level-up-wizard|combat-hud|battle[\\/](?:bar|slot|reaction)-editor|audio-engine|audio-panel|handouts-panel)|aura[\\/]engine|library[\\/]ui|journal[\\/](?:ui|markdown)|content[\\/]archive|entities[\\/](?:xlsx-importer|avatar|actor-operations|canonical-delete|token-controller|sheet-manager|sheet-renderer|sheet-policy|ui-live)|entities[\\/]sheet[\\/].+|token[\\/](?:placement|naming)|status[\\/](?:definition-editor|quick-hud))\.js$/,
+              test: /[\\/]src[\\/](?:ui[\\/](?:lazy-runtime-tools|icon-picker|level-up-wizard|combat-hud|battle[\\/](?:(?:bar|slot|reaction)-editor|meters|view)|audio-engine|audio-panel|handouts-panel)|aura[\\/]engine|library[\\/]ui|journal[\\/](?:ui|markdown)|content[\\/]archive|entities[\\/](?:xlsx-importer|avatar|actor-operations|canonical-delete|token-controller|sheet-manager|sheet-renderer|sheet-policy|ui-live)|entities[\\/]sheet[\\/].+|token[\\/](?:placement|naming)|status[\\/](?:definition-editor|quick-hud))\.js$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -270,12 +270,15 @@ export default defineConfig(({ command }) => ({
                 if (/\/src\/(?:map-editor\/|map-package\/polygon-validation\.js$)/.test(moduleId)) return false;
                 if (/\/src\/(?:engine\/opening-frame|interaction\/(?:opening-art|action-press)|render\/map-art)\.js$/.test(moduleId)) return false;
                 if (/\/node_modules\/(?:leaflet|polygon-clipping)\//.test(moduleId)) return true;
-                if (!moduleId.includes('/src/')) return false;
+                if (!moduleId.includes('/src/') || moduleId.includes('/src/ui/rule-import/')) return false;
                 // The battle deck uses character-sheet projections. Keep it behind
                 // the tools entry, including shared drag targets and on-demand editors.
                 // The JSON import dialog imports the entire rules card reader.
                 // Only the explicit import action needs it.
                 if (moduleId.endsWith('/src/actions/ui/json-import.js')) return false;
+                // The map already loads these badge and turn helpers statically.
+                // Avoid a second import back into the map from the badge renderer.
+                if (/\/src\/ui\/(?:cards\/(?:illustrations|edition)|battle\/(?:dialog|turn-warning))\.js$/.test(moduleId)) return true;
                 if (moduleId.includes('/src/ui/compendium/') || moduleId.includes('/src/ui/battle/')) return false;
                 if (/\/src\/ui\/(?:rule-card-dialog|active-card-form|cards\/(?!controls\.)[^/]+)\.js$/.test(moduleId)) return false;
                 if (/\/src\/adapters\/installed-packages\.js$/.test(moduleId) || /\/src\/app\/desktop-setup\.(?:js|css)$/.test(moduleId)) return false;

@@ -1,3 +1,4 @@
+import {changedOpenings,openingWarnings} from '../engine/opening-support.js';
 import {deriveSceneState} from '../engine/state.js';
 import {pointInPolygon,polygonArea,polygonBounds,boundsOverlap} from '../engine/geometry.js';
 import {createNavigationBase,createNavigationGrid,inspectDirectNavigationPath} from '../engine/navigation.js';
@@ -370,8 +371,11 @@ export function previewEnvironment(scene,map,environment,resolutionId,world) {
       lightStateSnapshots:lights.map(l=>({id:l.id,previousState:l.state||'lit'}))})}:null;
   if(event&&JSON.stringify(event).length>2400000)throw Error('单次修改过大，请缩小选区或分层处理。');
   const after=event?deriveSceneState([...events,event]):before;
+  const openings=event?changedOpenings(map,before,after).filter(id=>!featureIds.includes(id)):[];
+  featureIds.push(...openings);
   const occupancy=environmentOccupancy(scene,map,before,after,{eventId:id,repair:scope.repair||displaced});
-  const warnings=[];
+  const warnings=openingWarnings(map,before,after,changed,scope.repair);
+  if(openings.length)warnings.push((scope.repair?'恢复支撑':'失去支撑')+'的门窗数：'+openings.length);
   if(!scope.all&&!scope.repair&&!scope.decorative&&selection.selected.some(g=>g.change&&g.info.kind==='wall'
       &&scope.floors.some(f=>floorBase(f)>floorBase(scope.floors.find(l=>l.id===g.info.floorId))&&
         !scope.scopeIds.includes(f.id)&&(!slabRing(f)||substantial(clip(g.overlap,slabRing(f))))))) {

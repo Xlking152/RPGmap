@@ -223,3 +223,52 @@ test('damage still ejects occupants asynchronously and refreshes only after that
   assert.deepEqual(value.counts(), { renders: before.renders + 1, visuals: before.visuals + 1 },
     'unchanged revision after ejection completion can reuse the canonical rendering');
 });
+
+test('inspection revalidates overlap, secrecy and AOE without toggling a door',t=>{
+  const {api,features,panel,state,setRole}=fixture(t);
+  const [a,b]=features;
+  b.geometry=a.geometry;b.center=a.center;
+  for(const f of features){f.category='door';f.capabilities.openable=true;f.material='wood'}
+  const before=JSON.stringify(state());
+  const point={x:1,y:1};
+  assert.deepEqual(api.interaction.inspectionTargets(point).map(f=>f.id),['a','b']);
+  api.selectFeature('a');
+  assert.equal(JSON.stringify(state()),before);
+  let tool='aoe';
+  api.getTool=()=>tool;api.emit('tool:change');
+  assert.equal(panel.hidden,true);
+  a.hidden=true;setRole('player');tool='pan';api.emit('tool:change');
+  assert.equal(panel.hidden,false);
+  assert.equal(api.interaction.selectedFeatureId,null);
+  assert(!api.interaction.inspectionTargets(point).includes(a));
+  assert.equal(JSON.stringify(state()),before);
+});
+
+test('player sees two independent door states but no lock detail, occupant or secret overlap',t=>{
+  const {api,features,panel,state,setRole}=fixture(t);
+  const [a,b]=features;
+  for(const f of features)Object.assign(f,{category:'door',name:'木门',material:'wood',center:a.center,
+    geometry:a.geometry,capabilities:{openable:true,inspectable:true},details:{lock:'机关内锁'}});
+  features.push({...b,id:'secret',name:'暗门',hidden:true});
+  const scene=state().preferences.worldV2.scenes[0];
+  scene.featureStates={a:{open:true},b:{open:false}};
+  scene.tokens.push({id:'token',placement:'map',x:2.5,y:1,diameterMeters:1,elevationMeters:0});
+  api.vision={getSource:()=> 'token',getVisibleRegion:()=>({rangeMeters:12})};
+  api.tokens.list=()=>{throw Error('no occupancy enquiry')};
+  setRole('player');
+  const before=JSON.stringify(state());
+  assert.deepEqual(api.interaction.inspectionTargets({x:1,y:1}).map(f=>f.id),['a','b']);
+  const contents=n=>[n.textContent,...n.children.map(contents)].join(' ');
+  for(const [id,status] of [['a','已打开'],['b','已关闭']]){
+    api.selectFeature(id);
+    const menu=find(panel,n=>n.tag==='select');
+    assert.deepEqual(menu.children.map(o=>o.value),['a','b']);
+    const details=find(panel,n=>n.dataset.featureTechnical==='');
+    details.open=true;details.listeners.get('toggle')();
+    assert.ok(contents(panel).includes(status));
+    assert.doesNotMatch(contents(panel),/机关内锁|暗门|内部角色/);
+  }
+  api.selectFeature('secret');
+  assert.equal(api.interaction.selectedFeatureId,null);
+  assert.equal(JSON.stringify(state()),before);
+});

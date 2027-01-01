@@ -137,12 +137,12 @@ function draw(svg, groupList, pair, art, map) {
   return {svg,foreground};
 }
 
-export async function innLightArt(map, catalogue, read) {
+export async function innLightArt(map, catalogue, read, fixtures=sheet.lights) {
   let svg=map.svg, foreground='';
   if (sheet.schemaVersion!==1 || sheet.kind!=='light' || sheet.policy!=='appearance-only' ||
       sheet.mapId!==map.id || !map.lights?.length) return svg;
   for (const [id,pair] of Object.entries(sheet.pairs)) {
-    const groups=sheet.lights.filter(r=>r.assetId===id).map(r=>source(map,r,pair));
+    const groups=fixtures.filter(r=>r.assetId===id).map(r=>source(map,r,pair));
     if (!groups.length || groups.some(g=>!g)) continue;
     // A missing companion must not undo another fixture or the stair art.
     const art=await lampImages(id,pair,catalogue,read).catch(()=>null);

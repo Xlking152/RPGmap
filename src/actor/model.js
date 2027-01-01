@@ -122,7 +122,8 @@ export function createDefaultActor({ id, name, type = 'pc', partyId = undefined,
   return shell(raw, {
     name: name || created.name,
     img: created.img,
-    prototypeToken: created.prototypeToken,
+    prototypeToken: created.prototypeToken?.diameterMeters != null || created.prototypeToken?.size != null
+      ? created.prototypeToken : {...created.prototypeToken,diameterMeters:1.5,sizeProfileVersion:2},
     system: rules.normalizeSystem(created.system, { actor: raw, ruleset }),
   });
 }

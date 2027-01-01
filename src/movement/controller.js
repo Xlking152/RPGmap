@@ -4,7 +4,8 @@ import { resolveActiveDistanceUnit } from '../measurement/units.js';
 import { addPathDistanceLabel, ensurePathLabelPane, installPathLabelStyles } from '../path/labels.js';
 import { snapMovementPoint } from './snap.js';
 import { calibratedGrid, gridCenter, gridPoint } from '../engine/tactical-grid.js';
-import { movementRouteBands } from './distance.js';
+import { FOG_CELL_SIZE_METERS } from '../vision/fog.js';
+import { knownRoute, remainingSpeed, movementRouteBands } from './distance.js';
 import { escapeHtml } from '../ui/html.js';
 
 const DRAG_THRESHOLD_PX = 4;
@@ -97,7 +98,9 @@ export function createMovementController({ settings } = {}) {
           const actor = mapToken(interaction?.tokenId || api.selection.getPrimaryTokenId?.());
           return gridCenter(point,grid,stride(),Math.ceil((Number(actor?.diameterMeters) || 1)/api.mapPackage.gridSizeMeters));
         }
-        const snapped = snapMovementPoint(point, settings.step);
+        const u=api.mapPackage.metersPerUnit||1;
+        const snapped = snapMovementPoint({x:point.x*u,y:point.y*u}, settings.step);
+        snapped.x/=u; snapped.y/=u;
         return {
           x: Math.max(0, Math.min(api.mapPackage.width, snapped.x)),
           y: Math.max(0, Math.min(api.mapPackage.height, snapped.y)),
@@ -126,7 +129,8 @@ export function createMovementController({ settings } = {}) {
           current: { x: Number(leader.x), y: Number(leader.y) },
           clientStart: client,
           dragged: false,
-          deferSelection: mode === 'drag' && api.renderer?.isTokenStacked?.(leader.id),
+          compact: mode === 'drag' && api.renderer?.compactToken?.(leader.id),
+          deferSelection: mode === 'drag' && (api.renderer?.isTokenStacked?.(leader.id)||api.renderer?.compactToken?.(leader.id)),
           members,
           waypoints: [],
           pending: false,
@@ -153,16 +157,27 @@ export function createMovementController({ settings } = {}) {
       }
 
       function inspectRoute(current, route) {
+        if(api.multiplayer?.getCapabilities?.()?.role==='player'){
+          const known=api.vision?.routeKnowledge?.();
+          const cell=FOG_CELL_SIZE_METERS/(api.mapPackage.metersPerUnit||1);
+          if(!known||current.members.some(m=>!knownRoute(route.map(p=>({x:p.x+m.dx,y:p.y+m.dy})),cell,known)))
+            return {valid:false,unknown:true,reason:'未探索路线，无法预估'};
+        }
         if (!api.movementFast?.inspectTokenPath) return null;
-        let leader;
+        let leader;const members=[];
         const movementMode = api.movement.getPreferredMode?.(current.tokenId);
         for (const member of current.members) {
           const points = route.slice(1).map(p => ({ x: p.x + member.dx, y: p.y + member.dy }));
           const inspection = api.movementFast.inspectTokenPath(member.tokenId, points, { movementMode });
           if (!inspection.valid) return inspection;
+          members.push(inspection);
           if (member.tokenId === current.tokenId) leader = inspection;
         }
-        return leader;
+        if(!leader)return null;
+        const rounds=members.every(m=>m.speedMeters>0)
+          ? leader.segments?.reduce((sum,_,i)=>sum+Math.max(...members.map(m=>m.segments[i].costMeters/m.speedMeters)),0)
+          :null;
+        return {...leader,rounds};
       }
 
       function drawPreview(target, { valid = true, pending = false } = {}) {
@@ -171,6 +186,21 @@ export function createMovementController({ settings } = {}) {
         clearPreview();
         const route = [interaction.start, ...interaction.waypoints, target];
         const inspection = inspectRoute(interaction, route) || { valid };
+        if(inspection.unknown){
+          addPathDistanceLabel(labelLayer,api.mapPackage,target,inspection.reason,{total:true});
+          return;
+        }
+        const remaining=remainingSpeed(inspection);
+        if(remaining>0){
+          const radius=remaining/(api.mapPackage.metersPerUnit||1);
+          const circle=Array.from({length:65},(_,i)=>{
+            const angle=i*Math.PI/32;
+            return worldToLatLng({x:interaction.start.x+radius*Math.cos(angle),
+              y:interaction.start.y+radius*Math.sin(angle)},api.mapPackage.height);
+          });
+          L.polyline(circle,{pane:MOVEMENT_PREVIEW_PANE,color:'#247e8d',opacity:.65,
+            weight:1.5,dashArray:'5 5',interactive:false,className:'movement-theoretical'}).addTo(routeLayer);
+        }
         const profile = movementRouteBands(route, inspection, api.mapPackage.metersPerUnit);
         const colors = { normal: '#176d76', extended: '#b77716', blocked: '#b52f2a' };
         const color = !valid || !inspection.valid ? colors.blocked : pending ? colors.extended : colors[profile.bands.at(-1)?.kind || 'normal'];
@@ -204,6 +234,9 @@ export function createMovementController({ settings } = {}) {
           addPathDistanceLabel(labelLayer, api.mapPackage, segment.midpoint, formatDistance(segment.distance, unit) + extra);
         }
         const details = [`${interaction.members.length > 1 && inspection.valid ? '领队' : ''}总计 ${formatDistance(profile.distance, unit)}`];
+        details.push('每轮 '+(inspection.speedMeters>0?formatDistance(inspection.speedMeters,unit):'未知'),
+          '预计 '+(Number.isFinite(inspection.rounds)?inspection.rounds.toFixed(2)+' 轮':'未知'));
+        if(remaining!==null)details.push('理论移速剩余 '+formatDistance(remaining,unit));
         if (!inspection.valid && inspection.code !== 'movement_budget_exceeded') details.push(escapeHtml(inspection.reason || '路径受阻'));
         else {
           details.push(`消耗 ${formatDistance(profile.cost, unit)}`);
@@ -317,7 +350,10 @@ export function createMovementController({ settings } = {}) {
         off.push(api.on?.(event, refreshHover));
       }
 
+      let tap;
+      function cancelTap(){clearTimeout(tap?.timer);tap=null;}
       function pointerDown(event) {
+        if (tap && tokenIdFromTarget(event.target)!==tap.id) cancelTap();
         if (activePointerId !== null || event.isPrimary === false) return;
         dragRelease = null;
         if (destroyed || api.world?.isSceneTransitionPending?.() || event.button !== 0 || interaction?.pending) return;
@@ -358,6 +394,7 @@ export function createMovementController({ settings } = {}) {
         if (interaction.mode !== 'drag') return;
         if (!interaction.dragged) {
           if (distancePixels(interaction.clientStart, point) < DRAG_THRESHOLD_PX) return;
+          cancelTap();
           interaction.dragged = true;
           if (interaction.deferSelection) {
             api.selection.replace(interaction.members.map(member => member.tokenId), interaction.tokenId);
@@ -372,6 +409,17 @@ export function createMovementController({ settings } = {}) {
         if (interaction?.mode !== 'drag' || event.pointerId !== activePointerId) return;
         const current = interaction;
         if (!current.dragged) {
+          if(current.compact && !current.modifierSeen){
+            const id=current.tokenId;
+            const again=tap?.id===id && distancePixels(tap.point,clientPoint(event))<8;
+            cancelTap();
+            if(again)api.renderer.focusToken(id);
+            else tap={id,point:clientPoint(event),timer:setTimeout(()=>{
+              tap=null;
+              if(!destroyed && !interaction && api.renderer?.compactToken?.(id) && api.getTool()==='pan')
+                api.emit('token:select',{id,tokenId:id,actorId:api.tokens.get(id)?.actorId});
+            },320)};
+          }
           reset();
           return;
         }
@@ -436,7 +484,7 @@ export function createMovementController({ settings } = {}) {
             if (Number(segment.count) > count) keyboardQueue.unshift({ ...segment, count: Number(segment.count) - count });
             const waypoints = [];
             const [dx,dy] = grid ? gridPoint([segment.x,segment.y],grid,false,true) : [segment.x,segment.y];
-            const unit = grid ? grid.meters * stride() : settings.step;
+            const unit = grid ? grid.meters * stride() : settings.step/(api.mapPackage.metersPerUnit||1);
             for (let step = 1; step <= count; step += 1) waypoints.push(snapPoint({
               x: Number(token.x) + dx * unit * step,
               y: Number(token.y) + dy * unit * step,
@@ -689,6 +737,7 @@ export function createMovementController({ settings } = {}) {
       windowNode.addEventListener?.('blur', windowBlur);
 
       off.push(api.on?.('app:destroy', () => {
+        cancelTap();
         destroyed = true;
         cancelSceneInput();
         mapElement.removeEventListener('pointerdown', pointerDown, true);

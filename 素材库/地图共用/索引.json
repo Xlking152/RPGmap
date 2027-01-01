@@ -1,0 +1,626 @@
+{
+  "bazaar-details-da35bb3e04": {
+    "file": "地图共用/bazaar-details-da35bb3e04.webp",
+    "sha256": "da35bb3e04fe602e1e1843cc242fd93d2e515ec2388c2c680a2160a80582f0ba"
+  },
+  "bazaar-roof-fcabd79bee": {
+    "file": "地图共用/bazaar-roof-fcabd79bee.webp",
+    "sha256": "fcabd79beede1b123e9553700789598968ec886767e503e1b1f95561562ce71b"
+  },
+  "camp-01-04149b25be": {
+    "file": "地图共用/camp-01-04149b25be.webp",
+    "sha256": "04149b25be6f848d7dd02a259f0bdea896a001ec9dceefaa971104ec73e81776"
+  },
+  "camp-02-f7393cf74f": {
+    "file": "地图共用/camp-02-f7393cf74f.webp",
+    "sha256": "f7393cf74fe1878bbdbfdf9a793ff33c79b00fe4a4ca87b573d63c5fad1e2fed"
+  },
+  "camp-03-d556959468": {
+    "file": "地图共用/camp-03-d556959468.webp",
+    "sha256": "d5569594686355e671826c73faa676ee4aca1d8286d167c82005925c3562d1ea"
+  },
+  "camp-04-0baf71b307": {
+    "file": "地图共用/camp-04-0baf71b307.webp",
+    "sha256": "0baf71b307fd920071b3a3ebd765517bbf0869ab02fe6f03d6f79b7809c51240"
+  },
+  "court-01-02f606ceb9": {
+    "file": "地图共用/court-01-02f606ceb9.webp",
+    "sha256": "02f606ceb9b6a65d2ca689e40374294c389710d246254947ee19b68b1b76a530"
+  },
+  "court-02-f8a321d31f": {
+    "file": "地图共用/court-02-f8a321d31f.webp",
+    "sha256": "f8a321d31f6c7b7f8866cd4b3cb0a84b341ff274a2ef660f1bf2b9bd7a28cedf"
+  },
+  "court-03-6a131c02ad": {
+    "file": "地图共用/court-03-6a131c02ad.webp",
+    "sha256": "6a131c02ad57d08c6abe71101e9f810f7340930888d125657560139246ff6e8f"
+  },
+  "court-04-b3c2629f70": {
+    "file": "地图共用/court-04-b3c2629f70.webp",
+    "sha256": "b3c2629f70fd64a2de04646be33a7a5e5c7ebe9b279c95ef8a2b67eb379db9a2"
+  },
+  "crater-l0-e83384c704": {
+    "file": "地图共用/crater-l0-e83384c704.svg",
+    "sha256": "e83384c70494ac110aedb211d7d186c145693190377e1dffe1b40a8f7fe97a33"
+  },
+  "farm-01-ddb5b39707": {
+    "file": "地图共用/farm-01-ddb5b39707.webp",
+    "sha256": "ddb5b39707ca9f1112e6e4159c9fe2edaec917c1b75825a2eb725f50847cc434"
+  },
+  "farm-02-e183e3f621": {
+    "file": "地图共用/farm-02-e183e3f621.webp",
+    "sha256": "e183e3f6211d9a42afbfd53d88dbc7704ea4aa87b7ea00a31ff002011a781e63"
+  },
+  "farm-03-1ddcfe2461": {
+    "file": "地图共用/farm-03-1ddcfe2461.webp",
+    "sha256": "1ddcfe2461d484513569d82df31d611f0e02d3f786fd55048c6b17f8073b715c"
+  },
+  "farm-04-5c7b511856": {
+    "file": "地图共用/farm-04-5c7b511856.webp",
+    "sha256": "5c7b511856841925c1b6b8f1dde70bdae63eed99536fd3edebd467358bee6227"
+  },
+  "farm-05-04145c620f": {
+    "file": "地图共用/farm-05-04145c620f.webp",
+    "sha256": "04145c620fcbf5436a64bde3e5f23e87cf2976cc935ba169e4f7808944810d14"
+  },
+  "farm-06-5b231778fd": {
+    "file": "地图共用/farm-06-5b231778fd.webp",
+    "sha256": "5b231778fdc99274124c89bdf54eb11e70ac67bcd23c297f3b8942806c9f2f95"
+  },
+  "gate-01-08c4d14dc3": {
+    "file": "地图共用/gate-01-08c4d14dc3.webp",
+    "sha256": "08c4d14dc3985d934dd0ebc046d58539941f983de3900fe25558009c970f712c"
+  },
+  "gate-02-bbf67df408": {
+    "file": "地图共用/gate-02-bbf67df408.webp",
+    "sha256": "bbf67df408a2ea41a4b41252fb34e04e5d282ea22eddf099059463d3ce579418"
+  },
+  "gate-03-93e68fd8d6": {
+    "file": "地图共用/gate-03-93e68fd8d6.webp",
+    "sha256": "93e68fd8d6f05e00dc0f372ff8d2e52096a545541ca8780f2da84305ded29d92"
+  },
+  "gate-04-5c8ab20d54": {
+    "file": "地图共用/gate-04-5c8ab20d54.webp",
+    "sha256": "5c8ab20d541acfa72e45109a83bdf00a74aa5857bb4749de163f25ab53f41516"
+  },
+  "gate-05-58364c45b5": {
+    "file": "地图共用/gate-05-58364c45b5.webp",
+    "sha256": "58364c45b5f23738e0b18dd64c1e5c503337496895fccd25a8106a04017c9556"
+  },
+  "gate-06-60615dc6b9": {
+    "file": "地图共用/gate-06-60615dc6b9.webp",
+    "sha256": "60615dc6b9435caee66f4049ceb41fe5dab795811aada4e6b5d853129938ac89"
+  },
+  "green-01-cf7f1347fc": {
+    "file": "地图共用/green-01-cf7f1347fc.webp",
+    "sha256": "cf7f1347fcc0784c135ebd88b65c0e0475b4dae3b5f6256dd3d1d554b9e457d6"
+  },
+  "green-02-b9383661a3": {
+    "file": "地图共用/green-02-b9383661a3.webp",
+    "sha256": "b9383661a34c9ff8362445e8705026e6814da2c77b0fd1c6a61a241687fdded2"
+  },
+  "green-03-2fb1109325": {
+    "file": "地图共用/green-03-2fb1109325.webp",
+    "sha256": "2fb1109325305bba8c578b33054d3f0fd41c8ee93b7af9165eee3ff6ebed6a11"
+  },
+  "green-04-b321cc88d3": {
+    "file": "地图共用/green-04-b321cc88d3.webp",
+    "sha256": "b321cc88d361f505cfb07e17603ebb81652a25f2784a6d35fa4a0ff3c4d459e3"
+  },
+  "green-05-1c0eab0920": {
+    "file": "地图共用/green-05-1c0eab0920.webp",
+    "sha256": "1c0eab0920cdf2a2f867b3c7dc4e4ff94c6ec82514e2cdb01dd41815e2b6a1b3"
+  },
+  "green-06-ec359f105c": {
+    "file": "地图共用/green-06-ec359f105c.webp",
+    "sha256": "ec359f105c28546f0f6f7e1bc1bf9348e34ec04cd66ac5d2baa9ad35df67c882"
+  },
+  "green-07-7b93e66121": {
+    "file": "地图共用/green-07-7b93e66121.webp",
+    "sha256": "7b93e66121849c4c0b19120658ae1b02246dcb76cfb946818bf63fafaea0d23f"
+  },
+  "green-08-da2caa59ac": {
+    "file": "地图共用/green-08-da2caa59ac.webp",
+    "sha256": "da2caa59ac20906a72413a1e7dd0b786afd5d1f1682573ccd7e6c98c2c4df6de"
+  },
+  "green-09-40cbad42b3": {
+    "file": "地图共用/green-09-40cbad42b3.webp",
+    "sha256": "40cbad42b36c3fdbfc0032a341e12410108c89c458b02efc96357c6840ab68c1"
+  },
+  "green-10-6a8d44374e": {
+    "file": "地图共用/green-10-6a8d44374e.webp",
+    "sha256": "6a8d44374e9494e875ae26320ecc8a707df5c35988d839f69f4eeceaceb8c465"
+  },
+  "ground-01-0491e787b5": {
+    "file": "地图共用/ground-01-0491e787b5.webp",
+    "sha256": "0491e787b53fccea62f0f9eaa61007bba50519652f618839ae5f43a67cd4709c"
+  },
+  "ground-02-13cda41b93": {
+    "file": "地图共用/ground-02-13cda41b93.webp",
+    "sha256": "13cda41b93e5bde63958d889551535352a8f6beb7d98d6ac14cb2296339119e4"
+  },
+  "ground-03-ebd3beaa17": {
+    "file": "地图共用/ground-03-ebd3beaa17.webp",
+    "sha256": "ebd3beaa171c1cdd7e8af8fbb1e4d98c54a380d3d88bb8ed653d3afa7ee02f13"
+  },
+  "ground-04-f5b60258b7": {
+    "file": "地图共用/ground-04-f5b60258b7.webp",
+    "sha256": "f5b60258b7a97a94854b22dc94303b4b8f8fe3965b7076d46c4bc3124624af70"
+  },
+  "ground-05-9c74f457c7": {
+    "file": "地图共用/ground-05-9c74f457c7.webp",
+    "sha256": "9c74f457c7d71a1a3333b1487221a98524b71b7b933572ed07362553b68246e5"
+  },
+  "ground-06-6006db5bd0": {
+    "file": "地图共用/ground-06-6006db5bd0.webp",
+    "sha256": "6006db5bd03c27cc9d3cf25844b8c00e3968f5969b41a2add5c20fbc9bd06cab"
+  },
+  "ground-07-12979b4380": {
+    "file": "地图共用/ground-07-12979b4380.webp",
+    "sha256": "12979b4380f44dce3b6ca3cf78444a19daa7f164229e3add89138f419e41556b"
+  },
+  "ground-08-c0c0e9fe5f": {
+    "file": "地图共用/ground-08-c0c0e9fe5f.webp",
+    "sha256": "c0c0e9fe5f9748decf2a39a48b715e6bb02e4a8643f0bcd16bf1f26041884572"
+  },
+  "home-01-69f5fe78e6": {
+    "file": "地图共用/home-01-69f5fe78e6.webp",
+    "sha256": "69f5fe78e684e5662391f496058cdd3acdcd30cca4f7a36c9a46fe32071ef061"
+  },
+  "home-01-e137467ff9": {
+    "file": "地图共用/home-01-e137467ff9.webp",
+    "sha256": "e137467ff957206deb6bc24f8985a560ede28abb953ce1e96d77dc2675c37a0a"
+  },
+  "home-02-d6437d9945": {
+    "file": "地图共用/home-02-d6437d9945.webp",
+    "sha256": "d6437d9945185e9bffcd300cc366a745e2b5f7d4dba186891732e80fb94d084e"
+  },
+  "home-02-d9a99fddcc": {
+    "file": "地图共用/home-02-d9a99fddcc.webp",
+    "sha256": "d9a99fddcc095f81129e680cbbc4046b262a7a2f12fe44c7ec95669f2b56bf42"
+  },
+  "home-03-988393691d": {
+    "file": "地图共用/home-03-988393691d.webp",
+    "sha256": "988393691dfe099735bf1aac3d7eb213c666c2d80beda95e92c6b898a3611d77"
+  },
+  "home-03-d92f613400": {
+    "file": "地图共用/home-03-d92f613400.webp",
+    "sha256": "d92f613400f5bce8f64ef92e33253849a8f7111a5cdd00d87024d6df7db38464"
+  },
+  "home-04-1b91335393": {
+    "file": "地图共用/home-04-1b91335393.webp",
+    "sha256": "1b91335393db03f65cfeb8bb5acdc7d0631cec33097548cc56dd17125c6bcf26"
+  },
+  "home-04-8f347d3997": {
+    "file": "地图共用/home-04-8f347d3997.webp",
+    "sha256": "8f347d399709fd66a423e7cc727ec682ed57a3fae56889dde6b7e104153f2a41"
+  },
+  "home-05-a88e2f273e": {
+    "file": "地图共用/home-05-a88e2f273e.webp",
+    "sha256": "a88e2f273e1cd0cfde18abc6cb25fcb54932f861133dfbd215fa1066b4ff418d"
+  },
+  "home-06-e030fa86db": {
+    "file": "地图共用/home-06-e030fa86db.webp",
+    "sha256": "e030fa86dbcbada1eb4218cf9cc1d85ad783feaa2c2e66b294e07b9b87894877"
+  },
+  "home-07-c0fb3b32e9": {
+    "file": "地图共用/home-07-c0fb3b32e9.webp",
+    "sha256": "c0fb3b32e94157ed5ebcd4407a191ff0227d92c028ddeec57ff7656f718788cf"
+  },
+  "home-08-b7c60065ca": {
+    "file": "地图共用/home-08-b7c60065ca.webp",
+    "sha256": "b7c60065cafb6428473bf5cb987ed8c97ac5e5dda6cc2a72f19ddc9854e8231f"
+  },
+  "home-09-a499945385": {
+    "file": "地图共用/home-09-a499945385.webp",
+    "sha256": "a4999453850d2049043410284dbaf8c1e449033d0137815986a7f8c90393ba00"
+  },
+  "home-10-92c48732e2": {
+    "file": "地图共用/home-10-92c48732e2.webp",
+    "sha256": "92c48732e2e1e0ececa9b6eb53d2e82c0199acc71ba1d4a764688c3a5e6cf429"
+  },
+  "home-11-2f9a25b0f0": {
+    "file": "地图共用/home-11-2f9a25b0f0.webp",
+    "sha256": "2f9a25b0f0fdd93a34b60ee1f6259adb4b88060e5c5bae64e51693d5854435fc"
+  },
+  "home-12-a4b76f75a4": {
+    "file": "地图共用/home-12-a4b76f75a4.webp",
+    "sha256": "a4b76f75a4ab355f40115386061a565d97c9a4288507951288287ad7bc2033d2"
+  },
+  "illustration-025a003aaa": {
+    "file": "classic-fantasy/p4/sun.webp",
+    "sha256": "025a003aaa09b99f335718b0aefa2b8f61dadfc429284a8e34ef78e41feeeaed"
+  },
+  "illustration-15dbee6410": {
+    "file": "地图共用/illustration-15dbee6410.webp",
+    "sha256": "15dbee641039996d1a9018097abb4bbc6811503080f7047bd0ee0a2edf65665e"
+  },
+  "illustration-2f4efa1f5a": {
+    "file": "classic-fantasy/p4/eagle.webp",
+    "sha256": "2f4efa1f5a92a463f3c944ff2e9bd91a7bac9d6289d6b48dc00a07fde7f19c92"
+  },
+  "illustration-6f627d3e8a": {
+    "file": "地图共用/illustration-6f627d3e8a.webp",
+    "sha256": "6f627d3e8a65e348d196285c145a2b8f2527531667e91d21fe67a685aa928963"
+  },
+  "illustration-70de5ce4dc": {
+    "file": "地图共用/illustration-70de5ce4dc.webp",
+    "sha256": "70de5ce4dc146fa8521042542a9cb7657511d44ef5945ad2d67674e351f5f1c9"
+  },
+  "illustration-8f92153b88": {
+    "file": "classic-fantasy/p4/hearth.webp",
+    "sha256": "8f92153b88a173376195221f5e100c8e2927986bb87e45221b8aabd06fb8092b"
+  },
+  "illustration-be3dd68ef4": {
+    "file": "classic-fantasy/p4/column.webp",
+    "sha256": "be3dd68ef45ce1ae8481271f8fc31d769938af5945842caccef0335e6d486c99"
+  },
+  "illustration-dca6d897de": {
+    "file": "classic-fantasy/p4/nets.webp",
+    "sha256": "dca6d897de75bd94bac2ab85eed347ceb38ea8f0484ae1cc7bd15e081b733bd3"
+  },
+  "illustration-de9c785256": {
+    "file": "classic-fantasy/p4/bank.webp",
+    "sha256": "de9c78525678373700894edf4f6c0d49c06f52f5b5006f4a8582509cefd313d4"
+  },
+  "lanzhou-barracks-01": {
+    "file": "地图共用/lanzhou-barracks-01.webp",
+    "sha256": "2e2c39f9d94507176c5be6db3723cd7ee49c8cec670d58df43878006885da242"
+  },
+  "lanzhou-barracks-02": {
+    "file": "地图共用/lanzhou-barracks-02.webp",
+    "sha256": "cb1d9f918a7dd60738dc65a0e1c5288a542573aef857e49677caee5da4e08772"
+  },
+  "lanzhou-chenghuang-temple": {
+    "file": "地图共用/lanzhou-chenghuang-temple.webp",
+    "sha256": "8d7bc03a883a0118054180c3ce1a7785b57d4ff5cc34607887e94b25225cdd6c"
+  },
+  "lanzhou-city-gatehouse": {
+    "file": "地图共用/lanzhou-city-gatehouse.webp",
+    "sha256": "0e8cdcda7338894955ece44f8ac7bc4c452c7e3a55a02028356efd0516bccc3d"
+  },
+  "lanzhou-city-wall-tower": {
+    "file": "地图共用/lanzhou-city-wall-tower.webp",
+    "sha256": "d3b141dbbe65e8976a37ed5b08a96634c81729f804fff5aa32f78a9bce143b85"
+  },
+  "lanzhou-courtyard-ground-v3": {
+    "file": "地图共用/lanzhou-courtyard-ground-v3.webp",
+    "sha256": "4677ca71d7b4c6bd85397a577afce2bc6ef3f09b67a1daa72857e3f72922953b"
+  },
+  "lanzhou-granary-01": {
+    "file": "地图共用/lanzhou-granary-01.webp",
+    "sha256": "933e9b8955dc6d812a1d61afe71d82eeffcf08b909347f77139013b305f9b18b"
+  },
+  "lanzhou-granary-02": {
+    "file": "地图共用/lanzhou-granary-02.webp",
+    "sha256": "495f87cadc078b8b2cadf69063ddaff98d5f5cdfdc45054ca0d198bdd34aa832"
+  },
+  "lanzhou-jincheng-gatehouse": {
+    "file": "地图共用/lanzhou-jincheng-gatehouse.webp",
+    "sha256": "d1bca7fe9cdf14eb1612dadfcefe6de4c8923f860e05ebea33e974b2481026bc"
+  },
+  "lanzhou-loess-terrain-v2": {
+    "file": "地图共用/lanzhou-loess-terrain-v2.webp",
+    "sha256": "8aa9644d5508b96675e4fb851f9f015115c74858227b5d84128cd46436247d8e"
+  },
+  "lanzhou-market-office-hall": {
+    "file": "地图共用/lanzhou-market-office-hall.webp",
+    "sha256": "e853b91848e4ceee4a810e383c05db4674b87f7b82fe93c50f4e42f77662f9f7"
+  },
+  "lanzhou-market-shop-01": {
+    "file": "地图共用/lanzhou-market-shop-01.webp",
+    "sha256": "5635dc75254cfa176779ecf31751bea9bb103622d695a28d78ae310ea55153f2"
+  },
+  "lanzhou-market-shop-02": {
+    "file": "地图共用/lanzhou-market-shop-02.webp",
+    "sha256": "9d261ad19878ca77fae6230c8f1b1f2dd4f67b4f98755841a348e72a6d787f95"
+  },
+  "lanzhou-market-shop-03": {
+    "file": "地图共用/lanzhou-market-shop-03.webp",
+    "sha256": "0a570e2f27d07375646aeb7bdd8174421f4241102b93171991da7131ab29907e"
+  },
+  "lanzhou-market-storehouse": {
+    "file": "地图共用/lanzhou-market-storehouse.webp",
+    "sha256": "568022d4cba2697db6bbce4c3e0309e14f79d05f4e8e41d60bf13882a7934a91"
+  },
+  "lanzhou-residence-courtyard-01": {
+    "file": "地图共用/lanzhou-residence-courtyard-01.webp",
+    "sha256": "47e2207c6ac3c057ac630ac96edfd025e11675ef0e5f13f295735cc47bdc4fbf"
+  },
+  "lanzhou-residence-courtyard-02": {
+    "file": "地图共用/lanzhou-residence-courtyard-02.webp",
+    "sha256": "ef5df38a8922f88e886e42afc807fc80614ed641c9420e7d0b39bec18ddac840"
+  },
+  "lanzhou-residence-house-01": {
+    "file": "地图共用/lanzhou-residence-house-01.webp",
+    "sha256": "01852d6622180e505713c241466abe3312635b472b589ce444d3d93abc2b3f29"
+  },
+  "lanzhou-residence-house-02": {
+    "file": "地图共用/lanzhou-residence-house-02.webp",
+    "sha256": "6330ea94facfeb8fe9ede088a4d3d79d3166dec63575992a7eeaf7f2587ce8fc"
+  },
+  "lanzhou-residence-house-03": {
+    "file": "地图共用/lanzhou-residence-house-03.webp",
+    "sha256": "2570255bcdb384387a8ebeffebccccd0b2b6102d3c3c9901fc26606ca2b6a6d7"
+  },
+  "lanzhou-stable-01": {
+    "file": "地图共用/lanzhou-stable-01.webp",
+    "sha256": "b1094bef517de5e7a64df867796aae32c5635977fa336d26c0d36e06f03ceca2"
+  },
+  "lanzhou-stable-02": {
+    "file": "地图共用/lanzhou-stable-02.webp",
+    "sha256": "9b1b711deeb86ada47379f31b61793abb4f95c9e8123d7c434a97d72631cb5bd"
+  },
+  "lanzhou-street-stone-v3": {
+    "file": "地图共用/lanzhou-street-stone-v3.webp",
+    "sha256": "c5207c87c72e911882386fc2e1b1d600f315e215fea72baeb08c173a30fe27a3"
+  },
+  "lanzhou-tree-elm-canopy-v2": {
+    "file": "地图共用/lanzhou-tree-elm-canopy-v2.webp",
+    "sha256": "e57155528bb7e41074a6a0996c2b9139e6938e5dddb18ba442abc6018ce3dbda"
+  },
+  "lanzhou-workshop-01": {
+    "file": "地图共用/lanzhou-workshop-01.webp",
+    "sha256": "e5e30d4b96131997a90175957d50e35799eeb97e7588844a0b123b517e9acde0"
+  },
+  "lanzhou-workshop-02": {
+    "file": "地图共用/lanzhou-workshop-02.webp",
+    "sha256": "e6de49c99b91340166745ca8dfb31447e7b4b8ee0781ea44db7727771a1370cb"
+  },
+  "lanzhou-yamen-gate": {
+    "file": "地图共用/lanzhou-yamen-gate.webp",
+    "sha256": "2607fe9cee9cc5f5bf7ac819e63b1407f3ff50a1ed4282f9c10f4b3f465a2ac6"
+  },
+  "lanzhou-yamen-hall": {
+    "file": "地图共用/lanzhou-yamen-hall.webp",
+    "sha256": "bac43d90e1d35c89e948e3b64aff1918fba808abcc1a807c8e5cde0b33467e1b"
+  },
+  "lanzhou-yamen-side-hall": {
+    "file": "地图共用/lanzhou-yamen-side-hall.webp",
+    "sha256": "0bb1f96239fc8bdf9e6c50683692b3e794b9b7a86f7e035930929ff84cfd6700"
+  },
+  "lanzhou-yellow-river": {
+    "file": "地图共用/lanzhou-yellow-river.webp",
+    "sha256": "325017e66704e19c0d2ab33bc956dee03522afe2884e7582f487cd1fdb1960ab"
+  },
+  "lanzhou-yellow-river-pontoon": {
+    "file": "地图共用/lanzhou-yellow-river-pontoon.webp",
+    "sha256": "2727fafe044b490746f3520123dbe773452deca4161e175a850d22f7c3bbb835"
+  },
+  "market-01-c4b4aaf656": {
+    "file": "地图共用/market-01-c4b4aaf656.webp",
+    "sha256": "c4b4aaf65619e8c5f85fb40d336b84a36baf20b4f435dd7f65c9d74a54d22573"
+  },
+  "market-02-2eb6c6f119": {
+    "file": "地图共用/market-02-2eb6c6f119.webp",
+    "sha256": "2eb6c6f119c19d264fc5a88ff9eb956d71459cd27d91071a79b8872a37bf1698"
+  },
+  "market-03-1a2ee61169": {
+    "file": "地图共用/market-03-1a2ee61169.webp",
+    "sha256": "1a2ee61169511949f42e0c965900df638eea072a2cc2f3e6b6ca577f152e91ed"
+  },
+  "market-04-0a24484849": {
+    "file": "地图共用/market-04-0a24484849.webp",
+    "sha256": "0a2448484993b07c60b931466196fac5a0ca15d2b0e03549e56d5e7a6cbbc6d9"
+  },
+  "military-01-34a1bc7cfd": {
+    "file": "地图共用/military-01-34a1bc7cfd.webp",
+    "sha256": "34a1bc7cfdc9d3b86ab1df946eb039be7061fff6b71c4a5a58a4bead29f40f0f"
+  },
+  "military-02-8a47228c2a": {
+    "file": "地图共用/military-02-8a47228c2a.webp",
+    "sha256": "8a47228c2a43030a251fb38ef5d662d1c6c3d212fc3d77249ad2ded4bd920c46"
+  },
+  "military-03-517bf03367": {
+    "file": "地图共用/military-03-517bf03367.webp",
+    "sha256": "517bf03367534ceb2ad7c8862558e91f68d9b5dfd3cd50a34777b5109b194365"
+  },
+  "military-04-cf0680d196": {
+    "file": "地图共用/military-04-cf0680d196.webp",
+    "sha256": "cf0680d1963e81c0f84340d8d95511a6588a82346e1ecb05d82841f75240e616"
+  },
+  "military-05-d34817f109": {
+    "file": "地图共用/military-05-d34817f109.webp",
+    "sha256": "d34817f109cbb12f31316377bbe086958208f5e93898fea79a6926912a7045cb"
+  },
+  "military-06-12dc826aeb": {
+    "file": "地图共用/military-06-12dc826aeb.webp",
+    "sha256": "12dc826aebaa3b58829baa8a0f9daf7b436135aabc437b1d15a7f5b1e978a4e3"
+  },
+  "military-07-50b681eb64": {
+    "file": "地图共用/military-07-50b681eb64.webp",
+    "sha256": "50b681eb64f617b2653433777b9e9e69bd16d62e4182f5ca2941e3f573b703d3"
+  },
+  "military-08-7cb528f497": {
+    "file": "地图共用/military-08-7cb528f497.webp",
+    "sha256": "7cb528f4972313b077e6f281241b526b9de7eca02fa45029e037887962e59455"
+  },
+  "military-09-fe5d2dcae8": {
+    "file": "地图共用/military-09-fe5d2dcae8.webp",
+    "sha256": "fe5d2dcae833be359fd74f913621020b3424da2579ab859a7e7d2c5d4c4197b7"
+  },
+  "military-10-f5bce152eb": {
+    "file": "地图共用/military-10-f5bce152eb.webp",
+    "sha256": "f5bce152eb5d95619c7cbaf947e382274f89f42701aebcb68f7d6a48f0d27f0e"
+  },
+  "official-01-21fc258e91": {
+    "file": "地图共用/official-01-21fc258e91.webp",
+    "sha256": "21fc258e915f6c94389e1f6ef9f74d28daca58da593ba82b4ccfcc86640af605"
+  },
+  "official-02-2455be5289": {
+    "file": "地图共用/official-02-2455be5289.webp",
+    "sha256": "2455be5289f482dd989540b9d3750c49bb9895f56b6024d176465f0b70e79b8c"
+  },
+  "official-03-323bbdbb41": {
+    "file": "地图共用/official-03-323bbdbb41.webp",
+    "sha256": "323bbdbb4160b9dc01fbe6c3556d483ab69281fd4d4ccbae0e38b1d23d928598"
+  },
+  "official-04-1a914aced5": {
+    "file": "地图共用/official-04-1a914aced5.webp",
+    "sha256": "1a914aced534dcdf0b55378726f7c8069c33fd6be277e18bfa25540695acbccd"
+  },
+  "official-05-6ff9ecd4e0": {
+    "file": "地图共用/official-05-6ff9ecd4e0.webp",
+    "sha256": "6ff9ecd4e0acc04bf897d65a1298964773abffcdf5958a137ad856832744a948"
+  },
+  "official-06-4811654eb3": {
+    "file": "地图共用/official-06-4811654eb3.webp",
+    "sha256": "4811654eb38adafe68d4c3b34bfa7ab3a32076855da4d4891e74318ac6466b82"
+  },
+  "official-07-13aa0d816c": {
+    "file": "地图共用/official-07-13aa0d816c.webp",
+    "sha256": "13aa0d816c520a67d60aabf351375554b3917d8737f74a54d4bf77250a3d2374"
+  },
+  "official-08-b482474522": {
+    "file": "地图共用/official-08-b482474522.webp",
+    "sha256": "b482474522d27e42f828555bab31aa8b09e59caf7c114817ab6c6dcfc4816bcc"
+  },
+  "quay-01-31bfe1ab7b": {
+    "file": "地图共用/quay-01-31bfe1ab7b.webp",
+    "sha256": "31bfe1ab7babbb2c4b59db8f65b5fe0a1fcc6a969087b3f2a87869923d0b45cc"
+  },
+  "quay-02-5d6a0df4c7": {
+    "file": "地图共用/quay-02-5d6a0df4c7.webp",
+    "sha256": "5d6a0df4c7ed757343ccb81c654c93de3e9b6040167bc352be6481f1eb5fa0a1"
+  },
+  "quay-03-ea89b2c8e9": {
+    "file": "地图共用/quay-03-ea89b2c8e9.webp",
+    "sha256": "ea89b2c8e931f49fadc8009f8ef91321a7afa72a535580ee6eda39d8e11d32dd"
+  },
+  "quay-04-e2cbedabf2": {
+    "file": "地图共用/quay-04-e2cbedabf2.webp",
+    "sha256": "e2cbedabf2da6bc84ea8a95049801e6cb06f5155e41f7d8d3e662c18ff5d80f0"
+  },
+  "river-01-b8c21e73b3": {
+    "file": "地图共用/river-01-b8c21e73b3.webp",
+    "sha256": "b8c21e73b32a338741aafb2fa211d55657ecf75db50496d85af82f0244b44b00"
+  },
+  "river-02-3bbaec5f16": {
+    "file": "地图共用/river-02-3bbaec5f16.webp",
+    "sha256": "3bbaec5f1652a19c5129e643633ef5021baaada4951b6d85ced6c45f9f5aac55"
+  },
+  "river-03-d5462afc11": {
+    "file": "地图共用/river-03-d5462afc11.webp",
+    "sha256": "d5462afc11e9e3271a1136c40d661425c3dc9821958940da365f7bb64c31fb04"
+  },
+  "river-04-bb2361b44f": {
+    "file": "地图共用/river-04-bb2361b44f.webp",
+    "sha256": "bb2361b44f48a43fcb983c20239fc6b67e2ee69bd0ca63528830f4568dafadd0"
+  },
+  "ruin-surface-30caca69e3": {
+    "file": "地图共用/ruin-surface-30caca69e3.webp",
+    "sha256": "30caca69e31384330940d7f94f973fd3e305af04df9c7dbaf62f6896c706328d"
+  },
+  "ruins-l1-6ac73cd5d6": {
+    "file": "地图共用/ruins-l1-6ac73cd5d6.svg",
+    "sha256": "6ac73cd5d62faa5a23d1a0c09129549f585e6093ae2532a3670bb28ca70d84ff"
+  },
+  "stall-01-8c5b33b8e6": {
+    "file": "地图共用/stall-01-8c5b33b8e6.webp",
+    "sha256": "8c5b33b8e6f68162e702cf0e37350bf42253302c1e6322e845caac466d8464d7"
+  },
+  "stall-02-307b47927d": {
+    "file": "地图共用/stall-02-307b47927d.webp",
+    "sha256": "307b47927df8b0568c8f71c3caee58732420664562fb508bfc689f89378d7bea"
+  },
+  "stall-03-6cb82001e1": {
+    "file": "地图共用/stall-03-6cb82001e1.webp",
+    "sha256": "6cb82001e1d84044f631d74b233b6532a58432427a0ea07998ab23278e09dd8c"
+  },
+  "supply-01-866bf5f1c9": {
+    "file": "地图共用/supply-01-866bf5f1c9.webp",
+    "sha256": "866bf5f1c96c069ee8c6a809845528c25d8077965393701ad2a7672945c609ad"
+  },
+  "supply-02-0c34af5bf5": {
+    "file": "地图共用/supply-02-0c34af5bf5.webp",
+    "sha256": "0c34af5bf59417bf616b177535c3fd38ff0ef6561654eb1fde496f8f9a206625"
+  },
+  "supply-03-ccf8d040c6": {
+    "file": "地图共用/supply-03-ccf8d040c6.webp",
+    "sha256": "ccf8d040c615156ab1da2b947d50e7cd6dae09983a66a8a8727d928684a88c69"
+  },
+  "supply-04-7e8f75cdeb": {
+    "file": "地图共用/supply-04-7e8f75cdeb.webp",
+    "sha256": "7e8f75cdeb64577078ac47455c4e377b391ca3bedd529e42df4319a4d3efa87a"
+  },
+  "supply-05-93a8e3d520": {
+    "file": "地图共用/supply-05-93a8e3d520.webp",
+    "sha256": "93a8e3d520daef1142a48624aa5d40532aeca4617cc53adc77bab5a5e87c7558"
+  },
+  "supply-06-4f9bbd82a0": {
+    "file": "地图共用/supply-06-4f9bbd82a0.webp",
+    "sha256": "4f9bbd82a005fae0b5ba0b769d0e32da625d3428d640aca6d905c8f4995a2e8d"
+  },
+  "supply-07-0e5293f47f": {
+    "file": "地图共用/supply-07-0e5293f47f.webp",
+    "sha256": "0e5293f47f60bc222e65378558cfd47ff30b20c50f2cb13ce47a7d9b3b53a8a2"
+  },
+  "supply-08-30415baa4e": {
+    "file": "地图共用/supply-08-30415baa4e.webp",
+    "sha256": "30415baa4e61a8b1e1d6345f9a8d99aea8fd465442d198edb8bbfa5ac8b812e1"
+  },
+  "texture-01-1b96a9e8e6": {
+    "file": "地图共用/texture-01-1b96a9e8e6.webp",
+    "sha256": "1b96a9e8e689127afdd2a8f1ce9eca08defd46fd9a2084cdc1a26a7f4308a8c2"
+  },
+  "texture-02-fd0f561f59": {
+    "file": "地图共用/texture-02-fd0f561f59.webp",
+    "sha256": "fd0f561f595a1c28ff0d53a1c7b856f75026e08da47b02de411290bebbf0123c"
+  },
+  "texture-04-d8fdbbd587": {
+    "file": "地图共用/texture-04-d8fdbbd587.webp",
+    "sha256": "d8fdbbd5874a694176b803ff6a1c04596f8b9228213561724a54fba8ef2169a6"
+  },
+  "texture-05-5fd1c50939": {
+    "file": "地图共用/texture-05-5fd1c50939.webp",
+    "sha256": "5fd1c50939cfbb26c8bdbbeb299a6b382f76b68dcaa8620f66d56fd3733a0bff"
+  },
+  "trades-01-8cb0ed3751": {
+    "file": "地图共用/trades-01-8cb0ed3751.webp",
+    "sha256": "8cb0ed37518ea58f30d1494369f6a38e376a13895eb66bf198c636fd1b29c482"
+  },
+  "trades-02-4774c05e70": {
+    "file": "地图共用/trades-02-4774c05e70.webp",
+    "sha256": "4774c05e706dfebfcae939f64b8bb0c9f48dba61b831b94191cc59ce875de841"
+  },
+  "trades-03-e6967a59cb": {
+    "file": "地图共用/trades-03-e6967a59cb.webp",
+    "sha256": "e6967a59cb7ffe9334f673dcb797f6bf02ec6a495d03e66932a5aa95e2bea820"
+  },
+  "trades-04-f43f0c635a": {
+    "file": "地图共用/trades-04-f43f0c635a.webp",
+    "sha256": "f43f0c635a89e6f6c08184e8cf6c7b324f3b925d520a4b4ca5c313f3e1ae133f"
+  },
+  "watch-01-2f95da9667": {
+    "file": "地图共用/watch-01-2f95da9667.webp",
+    "sha256": "2f95da96672335b960f29e33371430ccaf9368dfa884ec07addf5a57af199fec"
+  },
+  "watch-02-fd96c5fbc7": {
+    "file": "地图共用/watch-02-fd96c5fbc7.webp",
+    "sha256": "fd96c5fbc716da1ee8a325fc1bad897534f6ec91d329ac9f38e5bc52c2a4176e"
+  },
+  "watch-03-ba144e70dc": {
+    "file": "地图共用/watch-03-ba144e70dc.webp",
+    "sha256": "ba144e70dc6988b0e08de87d18d3369c8eeb3c90793b7b6e0391ac1a931146fb"
+  },
+  "watch-04-a34223930f": {
+    "file": "地图共用/watch-04-a34223930f.webp",
+    "sha256": "a34223930f7e8e448cae4d338867c73a2493a810bc25c400e190c753dd52eff8"
+  },
+  "wild-01-1b00fa4802": {
+    "file": "地图共用/wild-01-1b00fa4802.webp",
+    "sha256": "1b00fa4802d5e2a0b991139440429aa8a2b1b1dc9835c3a6266bb356c78e1b0f"
+  },
+  "wild-02-3fa8c2e189": {
+    "file": "地图共用/wild-02-3fa8c2e189.webp",
+    "sha256": "3fa8c2e189972c8bdb6f2b021186aa06d81399491135e335ec4726c2c3d5cee4"
+  },
+  "wild-03-091af1f99d": {
+    "file": "地图共用/wild-03-091af1f99d.webp",
+    "sha256": "091af1f99dcca621d32ac53804e689b090368ebf15c66981935c5cb362621826"
+  },
+  "wild-04-eb65170aea": {
+    "file": "地图共用/wild-04-eb65170aea.webp",
+    "sha256": "eb65170aeaff3adf427892b32cbc9c8f78e90da595a9fbfb923d81b7f7866b24"
+  }
+}

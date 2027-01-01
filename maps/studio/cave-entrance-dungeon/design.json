@@ -1,0 +1,1311 @@
+{
+  "format": "rpgmap-project",
+  "schemaVersion": 1,
+  "id": "editor-cave-entrance-dungeon",
+  "name": "石砌地牢墓穴",
+  "version": "1.1.0",
+  "grid": {
+    "cols": 30,
+    "rows": 30,
+    "meters": 1.5
+  },
+  "objects": [
+    {
+      "id": "part-d3acd4749fbefb1afcd2",
+      "locked": true,
+      "label": "outer-grass-ground",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          0,
+          27.6
+        ],
+        [
+          11.5,
+          27.2
+        ],
+        [
+          19,
+          27.8
+        ],
+        [
+          26,
+          27.8
+        ],
+        [
+          34.5,
+          27
+        ],
+        [
+          45,
+          27.6
+        ],
+        [
+          45,
+          45
+        ],
+        [
+          0,
+          45
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-d6c195a1486a0e643940b28d377d31c31eec8d4000757639e4ea16ec66616eb3",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-f2e079c4788864996373",
+      "locked": true,
+      "label": "cave-entry-trail",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          19.2,
+          26.2
+        ],
+        [
+          25.8,
+          26.2
+        ],
+        [
+          26.5,
+          34.5
+        ],
+        [
+          25.2,
+          44.5
+        ],
+        [
+          19.8,
+          44.5
+        ],
+        [
+          18.8,
+          34.5
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-4f2a4193e8791bb222b6",
+      "locked": true,
+      "label": "地下暗河",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "pond",
+      "points": [
+        [
+          2,
+          3
+        ],
+        [
+          11,
+          2.4
+        ],
+        [
+          22.5,
+          3.2
+        ],
+        [
+          33.5,
+          2.6
+        ],
+        [
+          43,
+          3
+        ],
+        [
+          43,
+          8.4
+        ],
+        [
+          33,
+          8.8
+        ],
+        [
+          22.5,
+          8.2
+        ],
+        [
+          11.5,
+          8.8
+        ],
+        [
+          2,
+          8.4
+        ]
+      ],
+      "waterLevel": 0,
+      "texture": "img-6a0748572980e97152cf3ec215253e73708aec506bbea0d2f82f4305bd321cac",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-bcea442649dc34b342af",
+      "locked": true,
+      "label": "洞外向阳坡地",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "points": [
+        [
+          3.4,
+          34.8
+        ],
+        [
+          13,
+          34
+        ],
+        [
+          22.5,
+          35.2
+        ],
+        [
+          33.5,
+          34.2
+        ],
+        [
+          41.8,
+          35.4
+        ],
+        [
+          42.2,
+          42.4
+        ],
+        [
+          32,
+          43.2
+        ],
+        [
+          22.5,
+          42.6
+        ],
+        [
+          12,
+          43.2
+        ],
+        [
+          3,
+          42.2
+        ]
+      ],
+      "terrain": "hill",
+      "elevation": 2,
+      "texture": "img-a67d39d877e51702a4a22ba08f81181b4593c1f60961eed48039be65403f04a7",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-703b0a34e0dabc857e59",
+      "locked": true,
+      "label": "西侧山体岩壁",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "cliff",
+      "thickness": 3,
+      "start": [
+        1.5,
+        26
+      ],
+      "end": [
+        19,
+        26
+      ],
+      "height": 6,
+      "texture": "img-420f0abd0cc818455589a4bd4d61b4d2608f3504bab747d025b9bf62c4299533",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-2ffd137507c2430afd7f",
+      "locked": true,
+      "label": "东侧山体岩壁",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "cliff",
+      "thickness": 3,
+      "start": [
+        26,
+        26
+      ],
+      "end": [
+        43.5,
+        26
+      ],
+      "height": 6,
+      "texture": "img-420f0abd0cc818455589a4bd4d61b4d2608f3504bab747d025b9bf62c4299533",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-1d2eb3ca840b219568ea",
+      "locked": true,
+      "label": "地城西岩壁",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "cliff",
+      "thickness": 2.2,
+      "start": [
+        2.6,
+        8.8
+      ],
+      "end": [
+        2.6,
+        24.5
+      ],
+      "height": 6,
+      "texture": "img-420f0abd0cc818455589a4bd4d61b4d2608f3504bab747d025b9bf62c4299533",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-e14e74db674ee9d349b8",
+      "locked": true,
+      "label": "地城东岩壁",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "cliff",
+      "thickness": 2.2,
+      "start": [
+        42.4,
+        8.8
+      ],
+      "end": [
+        42.4,
+        24.5
+      ],
+      "height": 6,
+      "texture": "img-420f0abd0cc818455589a4bd4d61b4d2608f3504bab747d025b9bf62c4299533",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-9af06ae2fb2f1537d513",
+      "locked": true,
+      "label": "厅室隔墙（西）",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.2,
+      "start": [
+        14.6,
+        9.5
+      ],
+      "end": [
+        14.6,
+        19
+      ],
+      "height": 4.5,
+      "texture": "img-d7f16f1b2d07c7dd032387f25ac578ff40cd29a0bd11c41e82bc73d033387857",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-b7ec2f1a06eb4f46168d",
+      "locked": true,
+      "label": "密室隔墙（东）",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.2,
+      "start": [
+        30.6,
+        9.5
+      ],
+      "end": [
+        30.6,
+        24.5
+      ],
+      "height": 4.5,
+      "texture": "img-d7f16f1b2d07c7dd032387f25ac578ff40cd29a0bd11c41e82bc73d033387857",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-4f5bbed8903b430c150f",
+      "locked": true,
+      "label": "密室石门",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          30.1,
+          15.5
+        ],
+        [
+          31.1,
+          15.5
+        ],
+        [
+          31.1,
+          18.5
+        ],
+        [
+          30.1,
+          18.5
+        ]
+      ],
+      "openingState": "door-closed",
+      "texture": "img-e946b145a5c24d5b86e447487675954316f52032af7f4dda883380240b803964",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-77d7ee18445498f76b9f",
+      "locked": true,
+      "label": "大厅承重石柱（西）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          18.5,
+          12.5
+        ],
+        [
+          20.1,
+          12.5
+        ],
+        [
+          20.1,
+          14.1
+        ],
+        [
+          18.5,
+          14.1
+        ]
+      ],
+      "texture": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-dd027ba8a44762a03eef",
+      "locked": true,
+      "label": "大厅承重石柱（东）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          25.5,
+          12.5
+        ],
+        [
+          27.1,
+          12.5
+        ],
+        [
+          27.1,
+          14.1
+        ],
+        [
+          25.5,
+          14.1
+        ]
+      ],
+      "texture": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-99f132a8d076408c616e",
+      "locked": true,
+      "label": "侧翼塌方碎石",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          5.5,
+          11.5
+        ],
+        [
+          8.1,
+          11.5
+        ],
+        [
+          8.1,
+          13.3
+        ],
+        [
+          5.5,
+          13.3
+        ]
+      ],
+      "texture": "img-37dd16f69ffd2b2f5afc7fa64b8f3ca83ec5376a80ae622353a29a726b972975",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-89b16dd0d79ced67ed84",
+      "locked": true,
+      "label": "西侧翼廊兵器架",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          5.2,
+          17.6
+        ],
+        [
+          8.2,
+          17.6
+        ],
+        [
+          8.2,
+          19.1
+        ],
+        [
+          5.2,
+          19.1
+        ]
+      ],
+      "texture": "img-c02c1109cff5f41ac2b91b7f81c0aa35c70dc180f16779ac9659025ca2a110dd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8d7cd54d413d60ed8f03",
+      "locked": true,
+      "label": "地下主厅橡木长宴桌",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          19.75,
+          15.6
+        ],
+        [
+          24.25,
+          15.6
+        ],
+        [
+          24.25,
+          17.1
+        ],
+        [
+          19.75,
+          17.1
+        ]
+      ],
+      "texture": "img-c08a33ed707ac209f9b45d4146d08698fbd6ba5c83e8f664d9840bd1f9855e35",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-fe61f7d93af997af7222",
+      "locked": true,
+      "label": "密室炼金术士书桌",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          34.4,
+          14.2
+        ],
+        [
+          37.4,
+          14.2
+        ],
+        [
+          37.4,
+          15.7
+        ],
+        [
+          34.4,
+          15.7
+        ]
+      ],
+      "texture": "img-613fb92988f332ada3e9846c3297c1f6d9552c5a32d65477f0edf3e254367f2d",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b3df3b9f9cefd0d4dc80",
+      "locked": true,
+      "label": "密室橡木古籍书架",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          34.4,
+          11.2
+        ],
+        [
+          37.4,
+          11.2
+        ],
+        [
+          37.4,
+          12.7
+        ],
+        [
+          34.4,
+          12.7
+        ]
+      ],
+      "texture": "img-6e2ce4782d7c75a442f0c197ccbfbbcc5437f6286dcf2561076053b22e00b085",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9b54cc20f82dff650b67",
+      "locked": true,
+      "label": "密室铁箍橡木宝箱",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          38.2,
+          13.8
+        ],
+        [
+          39.7,
+          13.8
+        ],
+        [
+          39.7,
+          15.3
+        ],
+        [
+          38.2,
+          15.3
+        ]
+      ],
+      "texture": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a51dd18d7ab9141e8329",
+      "locked": true,
+      "label": "主厅角落宝箱",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          16,
+          19.2
+        ],
+        [
+          17.5,
+          19.2
+        ],
+        [
+          17.5,
+          20.7
+        ],
+        [
+          16,
+          20.7
+        ]
+      ],
+      "texture": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e6b50a774db3448a2e8a",
+      "locked": true,
+      "label": "洞口锻铁烛台火把盆",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          21.9,
+          24.4
+        ],
+        [
+          23.1,
+          24.4
+        ],
+        [
+          23.1,
+          25.6
+        ],
+        [
+          21.9,
+          25.6
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-142909e4abf9c6b7f6c7",
+      "locked": true,
+      "label": "主厅西北锻铁烛台",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          15.9,
+          13.9
+        ],
+        [
+          17.1,
+          13.9
+        ],
+        [
+          17.1,
+          15.1
+        ],
+        [
+          15.9,
+          15.1
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b1a6217f06837d27e0a4",
+      "locked": true,
+      "label": "主厅东北锻铁烛台",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          27,
+          13.9
+        ],
+        [
+          28.2,
+          13.9
+        ],
+        [
+          28.2,
+          15.1
+        ],
+        [
+          27,
+          15.1
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2168937f85aab9904231",
+      "locked": true,
+      "label": "西侧翼廊锻铁烛台",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          8.4,
+          14.4
+        ],
+        [
+          9.6,
+          14.4
+        ],
+        [
+          9.6,
+          15.6
+        ],
+        [
+          8.4,
+          15.6
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-f42a310aaa696a95e4e2",
+      "locked": true,
+      "label": "东密室炼金锻铁烛台",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          35.2,
+          16.2
+        ],
+        [
+          36.4,
+          16.2
+        ],
+        [
+          36.4,
+          17.4
+        ],
+        [
+          35.2,
+          17.4
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-7250bb03c515c83d5d7a",
+      "label": "decor-cave-pine-sw1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          1.2,
+          29.2
+        ],
+        [
+          5.4,
+          29.2
+        ],
+        [
+          5.4,
+          33.4
+        ],
+        [
+          1.2,
+          33.4
+        ]
+      ],
+      "texture": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-f4673985d8964a7f61e9",
+      "label": "decor-cave-pine-sw2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          7.2,
+          30.8
+        ],
+        [
+          11,
+          30.8
+        ],
+        [
+          11,
+          34.6
+        ],
+        [
+          7.2,
+          34.6
+        ]
+      ],
+      "texture": "img-fbac09b07973a939efd8a106067037c5b9a5a4de6027169181e8431632510bdb",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-dbfeef49ae33c93ba1e8",
+      "label": "decor-cave-bush-sw",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          14.2,
+          30.2
+        ],
+        [
+          16.8,
+          30.2
+        ],
+        [
+          16.8,
+          32.6
+        ],
+        [
+          14.2,
+          32.6
+        ]
+      ],
+      "texture": "img-24160cadef21ce82cfd9c6a1e1142d9247f52793ee342448430fede9f9ca4caa",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2014ad4b611ef3c82ed2",
+      "label": "decor-cave-pine-se1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          38.8,
+          29.4
+        ],
+        [
+          43,
+          29.4
+        ],
+        [
+          43,
+          33.6
+        ],
+        [
+          38.8,
+          33.6
+        ]
+      ],
+      "texture": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-94aa4caeb1e35e1b08db",
+      "label": "decor-cave-tree-se2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          32.8,
+          30.5
+        ],
+        [
+          36.6,
+          30.5
+        ],
+        [
+          36.6,
+          34.3
+        ],
+        [
+          32.8,
+          34.3
+        ]
+      ],
+      "texture": "img-b25ea77bedd6d651e83406c99739d59a3b824fb08e95056803deb542cf503f63",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-93afa2822dd0a7185bb2",
+      "label": "decor-cave-fern-se",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          28.4,
+          29.8
+        ],
+        [
+          30.8,
+          29.8
+        ],
+        [
+          30.8,
+          32
+        ],
+        [
+          28.4,
+          32
+        ]
+      ],
+      "texture": "img-4c0c7b10a07b2690f2276aa990e88e4179b0d83d197e6c228410e8ddeb49f509",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-c79a5c884ab0d7aef2e9",
+      "label": "decor-cave-rock-out-w",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          13.8,
+          38.6
+        ],
+        [
+          17,
+          38.6
+        ],
+        [
+          17,
+          40.4
+        ],
+        [
+          13.8,
+          40.4
+        ]
+      ],
+      "texture": "img-33e4551f0c8077fc80bb15658dcd3ec5fc685413d7827bcb5077669e6827c627",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-307fdb0e11d5a1cfbf79",
+      "label": "decor-cave-rock-out-e",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          29.2,
+          39.2
+        ],
+        [
+          32.4,
+          39.2
+        ],
+        [
+          32.4,
+          41
+        ],
+        [
+          29.2,
+          41
+        ]
+      ],
+      "texture": "img-33e4551f0c8077fc80bb15658dcd3ec5fc685413d7827bcb5077669e6827c627",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-862c6e3ee95428e76ab9",
+      "label": "decor-dungeon-rubble-nw",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          10.2,
+          10.2
+        ],
+        [
+          13,
+          10.2
+        ],
+        [
+          13,
+          11.8
+        ],
+        [
+          10.2,
+          11.8
+        ]
+      ],
+      "texture": "img-5763010fdad3a8e27614c3a7ba69430b5a18ab8d306d1cf0bca71309d098c5cc",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0b9c71b019a695ed75d7",
+      "label": "decor-dungeon-barrels-secret",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          35.6,
+          11.2
+        ],
+        [
+          37.4,
+          11.2
+        ],
+        [
+          37.4,
+          13
+        ],
+        [
+          35.6,
+          13
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-bb41fcb898e6563e7c33",
+      "label": "decor-dungeon-table-secret",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          34.4,
+          19.6
+        ],
+        [
+          37,
+          19.6
+        ],
+        [
+          37,
+          21.4
+        ],
+        [
+          34.4,
+          21.4
+        ]
+      ],
+      "texture": "img-1a82de4507010cf0bef0e0bb126d441ad655bf7d7d3cf49ed192891f30426f51",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0bbd80c6f4ec434b0094",
+      "label": "decor-dungeon-fire-hall",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          21.7,
+          10.4
+        ],
+        [
+          23.3,
+          10.4
+        ],
+        [
+          23.3,
+          12
+        ],
+        [
+          21.7,
+          12
+        ]
+      ],
+      "texture": "img-b53782705efe39a5259648928b44f68ab4cfe759be134eb1591ae308b73ce3ff",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-3277c56d78f674073882",
+      "label": "洞穴入口外坡",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        22.5,
+        32.5
+      ]
+    },
+    {
+      "id": "part-df1e79a438e357b16cb2",
+      "label": "地下主厅",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        22.5,
+        18.5
+      ]
+    },
+    {
+      "id": "part-d95f1ead08ef6dd4bf42",
+      "label": "西侧通道",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        9,
+        19
+      ]
+    },
+    {
+      "id": "part-4761017ae5aa613d9c5b",
+      "locked": true,
+      "label": "洞口铁艺火把盆",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        22.5,
+        25
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffaa52",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-c982b3fe675b7d49bb48",
+      "locked": true,
+      "label": "主厅西北烛台火把",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        16.5,
+        14.5
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffaa52",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-1b6c59a5d9cd8d14b3d6",
+      "locked": true,
+      "label": "主厅东北烛台火把",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        27.6,
+        14.5
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffaa52",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-111ff6629600122c2c27",
+      "locked": true,
+      "label": "西侧翼廊烛台火把",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        9,
+        15
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffbb66",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-42056c5994ecc8e015c1",
+      "locked": true,
+      "label": "东密室炼金烛台",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        35.8,
+        16.8
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffbb66",
+      "lit": true,
+      "preset": "lamp"
+    }
+  ],
+  "sourceDigest": "a022402059773eb029083d926cbdba6e7ccd12884d3a6cffaa10710725b0ce1d",
+  "theme": "classic-fantasy",
+  "images": [
+    {
+      "id": "img-d6c195a1486a0e643940b28d377d31c31eec8d4000757639e4ea16ec66616eb3",
+      "key": "L2-01",
+      "label": "L2-01"
+    },
+    {
+      "id": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "key": "L2-02",
+      "label": "L2-02"
+    },
+    {
+      "id": "img-6a0748572980e97152cf3ec215253e73708aec506bbea0d2f82f4305bd321cac",
+      "key": "L2-04",
+      "label": "L2-04"
+    },
+    {
+      "id": "img-a67d39d877e51702a4a22ba08f81181b4593c1f60961eed48039be65403f04a7",
+      "key": "L4-01A",
+      "label": "L4-01A"
+    },
+    {
+      "id": "img-420f0abd0cc818455589a4bd4d61b4d2608f3504bab747d025b9bf62c4299533",
+      "key": "L4-01B",
+      "label": "L4-01B"
+    },
+    {
+      "id": "img-d7f16f1b2d07c7dd032387f25ac578ff40cd29a0bd11c41e82bc73d033387857",
+      "key": "L4-05A",
+      "label": "L4-05A"
+    },
+    {
+      "id": "img-e946b145a5c24d5b86e447487675954316f52032af7f4dda883380240b803964",
+      "key": "L4-05C",
+      "label": "L4-05C"
+    },
+    {
+      "id": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "key": "L4-02C",
+      "label": "L4-02C"
+    },
+    {
+      "id": "img-37dd16f69ffd2b2f5afc7fa64b8f3ca83ec5376a80ae622353a29a726b972975",
+      "key": "L4-01C",
+      "label": "L4-01C"
+    },
+    {
+      "id": "img-c02c1109cff5f41ac2b91b7f81c0aa35c70dc180f16779ac9659025ca2a110dd",
+      "key": "cf-l4-weapon-rack",
+      "label": "cf-l4-weapon-rack"
+    },
+    {
+      "id": "img-c08a33ed707ac209f9b45d4146d08698fbd6ba5c83e8f664d9840bd1f9855e35",
+      "key": "cf-l4-banquet-table-long",
+      "label": "cf-l4-banquet-table-long"
+    },
+    {
+      "id": "img-613fb92988f332ada3e9846c3297c1f6d9552c5a32d65477f0edf3e254367f2d",
+      "key": "cf-l4-desk-alchemist",
+      "label": "cf-l4-desk-alchemist"
+    },
+    {
+      "id": "img-6e2ce4782d7c75a442f0c197ccbfbbcc5437f6286dcf2561076053b22e00b085",
+      "key": "cf-l4-bookshelf-oak",
+      "label": "cf-l4-bookshelf-oak"
+    },
+    {
+      "id": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "key": "cf-l4-chest-ironbound",
+      "label": "cf-l4-chest-ironbound"
+    },
+    {
+      "id": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "key": "cf-l4-candelabra-torch",
+      "label": "cf-l4-candelabra-torch"
+    },
+    {
+      "id": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "key": "L4-04C",
+      "label": "L4-04C"
+    },
+    {
+      "id": "img-fbac09b07973a939efd8a106067037c5b9a5a4de6027169181e8431632510bdb",
+      "key": "L4-04A",
+      "label": "L4-04A"
+    },
+    {
+      "id": "img-24160cadef21ce82cfd9c6a1e1142d9247f52793ee342448430fede9f9ca4caa",
+      "key": "L4-04D",
+      "label": "L4-04D"
+    },
+    {
+      "id": "img-b25ea77bedd6d651e83406c99739d59a3b824fb08e95056803deb542cf503f63",
+      "key": "L4-04B",
+      "label": "L4-04B"
+    },
+    {
+      "id": "img-4c0c7b10a07b2690f2276aa990e88e4179b0d83d197e6c228410e8ddeb49f509",
+      "key": "L4-04F",
+      "label": "L4-04F"
+    },
+    {
+      "id": "img-99c3fb97217fb2c07933b92513b162fdac627a8dd74c0fccf369adf0c58fd3c5",
+      "key": "L4-02E",
+      "label": "L4-02E"
+    },
+    {
+      "id": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "key": "L4-05F",
+      "label": "L4-05F"
+    },
+    {
+      "id": "img-1a82de4507010cf0bef0e0bb126d441ad655bf7d7d3cf49ed192891f30426f51",
+      "key": "L4-05E",
+      "label": "L4-05E"
+    },
+    {
+      "id": "img-b53782705efe39a5259648928b44f68ab4cfe759be134eb1591ae308b73ce3ff",
+      "key": "L4-05G",
+      "label": "L4-05G"
+    },
+    {
+      "id": "img-33e4551f0c8077fc80bb15658dcd3ec5fc685413d7827bcb5077669e6827c627",
+      "key": "p2-slope",
+      "label": "decor-cave-rock-out-w"
+    },
+    {
+      "id": "img-5763010fdad3a8e27614c3a7ba69430b5a18ab8d306d1cf0bca71309d098c5cc",
+      "key": "p2-fragments",
+      "label": "decor-dungeon-rubble-nw"
+    }
+  ]
+}

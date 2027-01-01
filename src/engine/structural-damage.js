@@ -28,15 +28,16 @@ export function structurePlan(area, features, map, eventId) {
   const only = policy==='only', protect = policy==='protect';
   const bridge = only || (!policy && surface && features.some(f =>
     f.bridgeOverWater && (f.floorId || street.id) === source && pointInPolygon(area.origin, featureToPolygon(f))));
-  const clear = !bridge && !protect && (mode !== 'progressive' || layers === start + 1);
-  const first = clear ? 0 : start - layers + 1;
+  const local = area.damageFloorMode === "local";
+  const clear = !local && !bridge && !protect && (mode !== 'progressive' || layers === start + 1);
+  const first = local ? start : clear ? 0 : start - layers + 1;
   const last = clear ? floors.length - 1 : start;
   const below = floors[Math.max(0, first - 1)];
   const tier = mode === 'obliterate' ? 'L0' : bridge ? 'water' : clear ? 'L1' : 'L4';
   const floorSlabHits = [], roofBreaches = [];
   const supports = features.filter(f => f.supportSurface===true);
   const selected = new Set(floors.slice(first, last + 1).map(f => f.id));
-  for (let i = Math.max(1, first); !bridge && !protect && i <= last; i++) {
+  for (let i = Math.max(1, first); !local && !bridge && !protect && i <= last; i++) {
     const floor = floors[i];
     // A street slab is a basement ceiling only within the basement footprint.
     const footprint = floor===street ? slabRing(floors[i-1]) : slabRing(floor);
@@ -59,7 +60,7 @@ export function structurePlan(area, features, map, eventId) {
   const applies = item => selected.has(item.floorId || street.id);
   const candidates = bridge ? features.filter(f => applies(f) && (f.bridgeOverWater || !only && f.layer === 'L5'))
     : protect ? features.filter(f => applies(f) && !f.bridgeOverWater && !f.isWater && f.layer!=='L3' && !f.supportSurface)
-    : clear ? features : features.filter(applies);
+    : clear ? features : features.filter(f=>applies(f) && !(local && f.supportSurface));
   const hits = hitTestFeatures(ring, candidates, null, map);
   const clipHits = [], objectIds = [], counts = {}, featureIds = [], layerOps = [];
   for (const h of hits) {

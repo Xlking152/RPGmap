@@ -135,6 +135,10 @@ test('starter combat actions can go through approval by reference, with no silen
     assert.equal(grant?.changed,1,item.id);
     assert.equal(grant.operation.type,'ruleCard.import');
     assert.equal(pf.actor.ruleCards.grant(actor,'actions',{...item,name:'自定义动作'}),null);
+    const changed={...item,check:{...item.check,threshold:3}};
+    assert.equal(pf.actor.ruleCards.grant(actor,'actions',changed),null,item.id);
+    if (item.check.threshold==null)
+      assert.equal(pf.actor.ruleCards.grant(actor,'actions',{...item,check:{...item.check,threshold:2}}),null,item.id);
   }
   assert.equal(actor.system.actions.length,0);
 });

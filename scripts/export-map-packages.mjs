@@ -1,13 +1,11 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { buildMap } from './map-studio/build.mjs';
+import { developmentDir, developmentMaps, discoverDevelopmentMaps, townSource } from './development-maps.mjs';
+import { mkdir, readFile, readdir, writeFile, lstat } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMapArchive, inspectMapArchive, mapFileHash } from '../src/packages/map-archive.js';
 import { createMinimalReferencePackage } from '../maps/minimal/package.js';
-import { createLanzhouSvg } from '../maps/lanzhou/package.js';
-import { createCityArt } from '../maps/lanzhou/city-art.js';
-import { withQuarterArt } from '../maps/lanzhou/quarter-art.js';
-import { cityViewpoints } from '../maps/lanzhou/viewpoints.js';
 import { resolveLanzhouExportPreset, verifyLanzhouExportReceipt } from './map-export-presets.mjs';
 import { STANDARD_BUNDLED_MAPS, V440_BUNDLED_MAPS, ORIGINAL_V4_MAPS, LANZHOU_REGION, releaseMapsFor } from './release-map.mjs';
 import { buildStandardMapFromSource, checkEditorArchive } from './build-standard-map.mjs';
@@ -16,16 +14,30 @@ import { existsSync } from 'node:fs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const option = process.argv.indexOf('--out');
-if (option >= 0 && !process.argv[option + 1]) throw new Error('--out requires a directory');
-const output = path.resolve(option >= 0 ? process.argv[option + 1] : path.join(root, 'artifact', 'content-packages'));
+for (const key of ['--map-version','--app-version','--out']) {
+  const i = process.argv.indexOf(key);
+  if (i >= 0 && (!process.argv[i+1] || process.argv[i+1].startsWith('--'))) throw Error(key+' 缺少参数');
+}
+const development = !['--map-version','--app-version'].some(k=>process.argv.includes(k));
+if (development && process.argv.includes('--fixtures')) throw Error('夹具请显式指定 --map-version');
+if (process.argv.includes('--app-version') && !process.argv.includes('--all-bundled')) throw Error('--app-version requires --all-bundled');
+const output = path.resolve(option >= 0 ? process.argv[option + 1] : development ? developmentDir : path.join(root, 'artifact', 'content-packages'));
+if (development && ['resources','maps','packs','dist'].some(folder=>{
+  const rel = path.relative(path.join(root,folder),output);
+  return !rel.startsWith('..') && !path.isAbsolute(rel);
+})) throw Error('开发包不能写入正式来源和发行目录');
 const versionOption = process.argv.indexOf('--map-version');
 const requestedVersion = versionOption >= 0 ? process.argv[versionOption + 1] : null;
-const region = requestedVersion === LANZHOU_REGION.version || (!requestedVersion && process.argv.includes('--all-bundled'));
+const region = development || requestedVersion === LANZHOU_REGION.version || (!requestedVersion && process.argv.includes('--all-bundled'));
 const preset = region ? null : resolveLanzhouExportPreset(requestedVersion ?? undefined);
 let sourceCommit = 'uncommitted';
 try { sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } catch {}
 
 async function buildLegacyCity() {
+  const { createLanzhouSvg } = await import('../maps/lanzhou/package.js');
+  const { createCityArt } = await import('../maps/lanzhou/city-art.js');
+  const { withQuarterArt } = await import('../maps/lanzhou/quarter-art.js');
+  const { cityViewpoints } = await import('../maps/lanzhou/viewpoints.js');
   // Published content is immutable. New art requires an explicit export version.
   const source = path.join(root, 'maps', 'lanzhou');
   const artAssets = {};
@@ -110,23 +122,33 @@ async function buildLegacyCity() {
 }
 const legacy = region ? null : await buildLegacyCity();
 
+const city = development ? await townSource() : null;
+if (development && existsSync(output)) {
+  if (!(await lstat(output)).isDirectory()) throw Error('开发包输出必须是独立普通目录');
+  if ((await readdir(output)).length) {
+    await discoverDevelopmentMaps(output);
+    console.log('Verified existing development maps',output);
+    process.exit(0);
+  }
+}
 const indexPath = path.join(root, '素材库', '资源索引.json');
 const assetIndex = existsSync(indexPath) ? JSON.parse(await readFile(indexPath, 'utf8')) : null;
-const includeAllBundled = process.argv.includes('--all-bundled');
+const includeAllBundled = development || process.argv.includes('--all-bundled');
 const extraBundledPackages = [];
 if (includeAllBundled) {
   // Some regression fixtures exercise an older, immutable map catalogue.
   const versionAt = process.argv.indexOf('--app-version');
-  const catalogue = versionAt < 0 ? STANDARD_BUNDLED_MAPS : releaseMapsFor(process.argv[versionAt + 1])
+  const catalogue = development ? developmentMaps.slice(0,-1) : versionAt < 0 ? STANDARD_BUNDLED_MAPS : releaseMapsFor(process.argv[versionAt + 1])
     .slice(1).map(item => {
       const match = [...ORIGINAL_V4_MAPS, ...V440_BUNDLED_MAPS, ...STANDARD_BUNDLED_MAPS].find(m => m.fingerprint === item.fingerprint);
       if (!match) throw new Error('Missing historical source for ' + item.filename);
       return match;
     });
   for (const spec of catalogue) {
-    const built = await buildStandardMapFromSource(path.join(root, ...spec.sourceDir.split('/')), { repoRoot: root, assetIndex });
+    const built = development ? (await buildMap(spec.id,{studio:false})).parts :
+      await buildStandardMapFromSource(path.join(root, ...spec.sourceDir.split('/')), { repoRoot: root, assetIndex });
     extraBundledPackages.push({
-      filename: spec.localized,
+      filename: development ? spec.filename : spec.localized,
       data: built.data,
       svg: built.svg,
       assets: built.assets,
@@ -181,13 +203,17 @@ await mkdir(output, { recursive: true });
 for (const { candidate, bytes, inspected } of prepared) {
   const target = path.join(output, ...candidate.filename.split('/'));
   await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, bytes);
+  await writeFile(target, bytes, development ? {flag:'wx'} : {});
   const receipt = { filename: candidate.filename, id: inspected.manifest.id, version: inspected.manifest.version,
     fingerprint: inspected.fingerprint, sha256: mapFileHash(bytes), size: bytes.length, sourceCommit };
   receipts.push(receipt);
   console.log(`Exported ${candidate.filename} (${bytes.length} bytes; ${inspected.data.features.length} features)`);
 }
-if (region) {
+if (development) {
+  const {spec, bytes, sha256} = city;
+  await writeFile(path.join(output,spec.filename),bytes,{flag:'wx'});
+  receipts.push({...spec, sha256, size:bytes.length, sceneCount:50, kind:'region-bundle'});
+} else if (region) {
   const { buildRegionBundleFromDir } = await import('./build-region-bundle.mjs');
   const regionResult = await buildRegionBundleFromDir(path.join(root, 'maps', 'lanzhou-region'), { outDir: output, assetIndex, sourceCommit });
   if (regionResult.id !== LANZHOU_REGION.id || regionResult.version !== LANZHOU_REGION.version ||
@@ -208,4 +234,8 @@ if (region) {
   });
   console.log(`Exported ${regionFilename} (${regionBytes.length} bytes; ${regionResult.sceneCount} scenes, region bundle)`);
 }
-await writeFile(path.join(output, '地图打包记录.json'), JSON.stringify({ formatVersion: 1, packages: receipts }, null, 2));
+await writeFile(path.join(output, '地图打包记录.json'), JSON.stringify({ formatVersion: 1, packages: receipts }, null, 2), development ? {flag:'wx'} : {});
+if (development) {
+  await discoverDevelopmentMaps(output);
+  console.log('Verified eight development maps',output);
+}

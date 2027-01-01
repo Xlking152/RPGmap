@@ -454,7 +454,7 @@ try {
         let maxProjectionError = 0, maxCenterAlpha = 0;
         const verifyViewportLabels = () => {
           const svg = document.querySelector('.leaflet-base-pane svg.leaflet-image-layer');
-          const scale = svg.getBoundingClientRect().width / api.mapPackage.width;
+          const scale = svg.getScreenCTM().a;
           const expectedTier = scale <= 0.24 ? 'overview' : scale <= 0.52 ? 'mid' : 'detail';
           if (svg.dataset.zoomTier !== expectedTier) throw new Error('Viewport label tier did not follow zoom/resize: ' + JSON.stringify({
             zoom: api.map.getZoom(), actual: svg.dataset.zoomTier, expected: expectedTier }));
@@ -497,9 +497,9 @@ try {
           const pane = canvas.parentElement.getBoundingClientRect();
           const actual = { x:matrix.a*old.x+matrix.e+pane.left-container.left,
             y:matrix.d*old.y+matrix.f+pane.top-container.top };
-          const image = document.querySelector('.leaflet-base-pane svg.leaflet-image-layer').getBoundingClientRect();
-          const expected = { x:image.left-container.left+source.x/api.mapPackage.width*image.width,
-            y:image.top-container.top+source.y/api.mapPackage.height*image.height };
+          const image = document.querySelector('.leaflet-base-pane svg.leaflet-image-layer');
+          const projected = new DOMPoint(source.x,source.y).matrixTransform(image.getScreenCTM());
+          const expected = { x:projected.x-container.left, y:projected.y-container.top };
           maxAnimationError = Math.max(maxAnimationError,Math.abs(actual.x-expected.x),Math.abs(actual.y-expected.y));
         }
         api.map.off('zoomanim', observed);

@@ -1,0 +1,28 @@
+{
+  "id": "kit-bazaar-jars",
+  "purpose": "陶瓮与酱坛",
+  "material": "fragile",
+  "source": "素材库/兰州坊市外观/v1/courtyard.png",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    0.7867,
+    0.7733
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "sourceSha256": "32be9fa68abc3cec295a6fb2f3ba1d0e2a7d2fbee7cbbd900a1332985161d85e",
+  "sourceFrame": [
+    13,
+    335,
+    289,
+    283
+  ],
+  "state": "static",
+  "sha256": "cf9c165195d769fc780ba7665aee8d3582621923e87261c63e261b691894a6a9"
+}

@@ -1,0 +1,53 @@
+{
+  "id": "ancient-ruins-camp",
+  "version": "1.1.0",
+  "fingerprint": "4fba42c762887684ac5bc4982a8055e0a788e844bdfcc1f97a72cf20a275fe87",
+  "type": "scene",
+  "schema": 1,
+  "reference": {
+    "id": "ancient-ruins-camp",
+    "version": "1.0.1",
+    "fingerprint": "8c00207220e932d49b1469052fddceef3638ea7b59c59b370446d038f9e8ecf7"
+  },
+  "bindings": {
+    "assets/l0_01_deep_crater_bedrock.webp": "L0-01",
+    "assets/l0_crater_base_deep.webp": "L0-crater-base-deep",
+    "assets/l1_01_scorched_cracked_mud.webp": "L1-01",
+    "assets/l1_rim_acid_scorch.webp": "L1-rim-acid-scorch",
+    "assets/l1_rim_bludgeoning_cracks.webp": "L1-rim-bludgeoning-cracks",
+    "assets/l1_rim_cold_frost.webp": "L1-rim-cold-frost",
+    "assets/l1_rim_fire_embers.webp": "L1-rim-fire-embers",
+    "assets/l1_rim_force_rift.webp": "L1-rim-force-rift",
+    "assets/l2_01_grass_woodland.webp": "L2-01",
+    "assets/l2_02_dirt_rammed_earth.webp": "L2-02",
+    "assets/l3_02_fantasy_stone_wood_rubble.webp": "L3-02",
+    "assets/l3_04_collapsed_rock_rubble.webp": "L3-04",
+    "assets/l3_rubble_irregular_stone.webp": "L3-rubble-irregular-stone",
+    "assets/l3_rubble_irregular_wood.webp": "L3-rubble-irregular-wood",
+    "assets/l4_01a_climbable_hill_plateau.webp": "L4-01A",
+    "assets/l4_01c_boulder_outcrop.webp": "L4-01C",
+    "assets/l4_02a_ruin_wall_straight.webp": "L4-02A",
+    "assets/l4_02b_ruin_wall_corner.webp": "L4-02B",
+    "assets/l4_02c_broken_pillar_base.webp": "L4-02C",
+    "assets/l4_02d_toppled_column.webp": "L4-02D",
+    "assets/l4_02e_rubble_cover_mound.webp": "L4-02E",
+    "assets/l4_04a_tree_deciduous_1.webp": "L4-04A",
+    "assets/l4_04b_tree_deciduous_2.webp": "L4-04B",
+    "assets/l4_04c_tree_pine.webp": "L4-04C",
+    "assets/l4_04d_bush_cluster_1.webp": "L4-04D",
+    "assets/l4_04e_bush_cluster_2.webp": "L4-04E",
+    "assets/l4_04f_bush_fern_3.webp": "L4-04F",
+    "assets/l4_05e_tavern_table_set.webp": "L4-05E",
+    "assets/l4_05f_wooden_barrels.webp": "L4-05F",
+    "assets/l4_05g_stone_campfire.webp": "L4-05G",
+    "assets/l4_cf_chest_ironbound.webp": "cf-l4-chest-ironbound",
+    "assets/l4_cf_weapon_rack.webp": "cf-l4-weapon-rack"
+  },
+  "edition": "1.2.0",
+  "slots": {
+    "L4-01A": "p2-hill",
+    "L4-02A": "p2-wall",
+    "L4-02B": "p2-corner",
+    "L4-05G": "kit-campfire"
+  }
+}

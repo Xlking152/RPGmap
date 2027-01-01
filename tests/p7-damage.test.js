@@ -268,3 +268,99 @@ test('P7 A29: the actual Frontier Tavern stair moves independently of the open s
   assert.equal(to(12,16,2,22),'L4-1');
   assert.equal(to(15,16,2,22),undefined);
 });
+
+import {listSceneWindows,resolveWindowTraversal} from '../src/interaction/window-authority.js';
+
+for(const route of ['one','area','combat'])test('A01 three windows / '+route,()=>{
+  const opening=(x,level=floor)=>feature(level+x,'window',box(x-1,4,x+1,5),level,
+    {mode:'object',interaction:{kind:'window',hostFeatureId:level===floor?'wall':'up'}});
+  const map=plan(feature('wall','wall',box(0,4,20,5)),feature('up','wall',box(0,4,20,5),upper),
+    opening(4),opening(10),opening(16),opening(10,upper),
+    feature('parallel','wall',box(0,9,20,10)),
+    feature('other','window',box(9,9,11,10),floor,{interaction:{kind:'window',hostFeatureId:'parallel'}}),
+    feature('side-door','door',box(18,4,19,5),floor,{interaction:{kind:'door',hostFeatureId:'wall'}}));
+  for(const f of map.features.filter(f=>f.category==='window')){
+    f.capabilities.navigation.blocks=true;
+    f.capabilities.vision.occluder=true;
+    f.interaction.initialState={shuttered:true};
+  }
+  const windows=s=>listSceneWindows(s,map).map(w=>w.id);
+  const original=scene(),all=windows(original);
+  assert.equal(all.length,5);
+  let s=copy(original);
+  const region=box(7.5,3,12.5,6);
+  if(route==='combat'){
+    const area={id:'blast',shape:'circle',origin:{x:10,y:4.5},radius:2.5,destructionEnabled:true,
+      damageFloorMode:'local',destructionVersion:2,destructionMode:'progressive',destructionLayers:1,sourceFloorId:floor};
+    applyAreaTerrain(s,map,previewSceneArea(s,map,area),{});
+  }else s=cut(s,map,region,route==='one'?'wall':null);
+  assert.ok(read(s).clipHits.some(h=>h.featureId==='wall'));
+  assert.deepEqual(probe(map,original,6),[[false,false],[false,false]]);
+  assert.deepEqual(probe(map,s,6),[[true,true],[true,true]]);
+  for(const x of [0,12])assert.deepEqual(probe(map,s,x),probe(map,original,x));
+  assert.deepEqual(windows(copy(s)),['ground4','ground16','upper10','other']);
+  assert(!unsupportedOpenings(map,read(s)).has('side-door'));
+  assert.deepEqual(windows(original),all);
+  assert.equal(resolveWindowTraversal({scene:s,mapPackage:map,feature:map.features[3],
+    token:{id:'p',placement:'map',floorId:floor,x:10,y:5.6},source:{role:'gm'}}).valid,false);
+  assert.deepEqual(windows(undoLastSceneEvent(s)),all);
+  if(route==='one')assert.deepEqual(windows(cut(s,map,region,'wall','repair')),all);
+});
+
+import { unsupportedOpenings, openingIssues } from '../src/engine/opening-support.js';
+
+test('opening supports: ambiguous frame, protected sill, direct and indirect damage, repair and replay',()=>{
+  const win=feature('middle','window',box(9,4,11,5),floor,{interaction:{kind:'window',hostFeatureId:'wall'}});
+  const map=plan(wall(),win,feature('parallel','wall',box(4,6,24,7)));
+  const s=scene(),region=box(7.5,3,12.5,5.9);
+  const preview=(state,points,extra={})=>previewEnvironment(state,map,{version:4,mode:'breach',floorId:floor,
+    origin:{x:10,y:4},shape:'polygon',points,...extra},'env-next-'+state.sceneEvents.length);
+  const one={scope:'one',featureId:'wall'};
+  const edge=preview(s,box(8,3,9.4,5.5),one);
+  assert.match(edge.warnings.join(' '),/middle.*待裁定/);
+  assert.equal(s.sceneEvents.length,0);
+  const keep=preview(s,region,{exclude:['middle']});
+  assert.equal(unsupportedOpenings(map,deriveSceneState([keep.event])).size,0);
+  const both=preview(s,region);
+  assert.equal(both.featureIds.filter(id=>id==='middle').length,1);
+  assert.match(both.warnings.join(' '),/middle.*直接/);
+  const a=cut(s,map,region,'wall');
+  assert.deepEqual([...unsupportedOpenings(map,read(a))],['middle']);
+  const b=copy(cut(a,map,box(8,5.9,12,8),'parallel'));
+  const fix=preview(b,region,{...one,mode:'repair'});
+  assert.match(fix.warnings.join(' '),/middle.*恢复支撑/);
+  const restored=copy({...b,sceneEvents:[...b.sceneEvents,fix.event]});
+  assert.deepEqual(spans(restored,'parallel'),spans(b,'parallel'));
+  assert.deepEqual(read(undoLastSceneEvent(restored)),read(b));
+  assert.deepEqual(read(undoLastSceneEvent(b)),read(a));
+  const broken=copy({...s,sceneEvents:[both.event]});
+  const repair=preview(broken,region,{...one,mode:'repair'});
+  assert.match(repair.warnings.join(' '),/不修复/);
+  assert(deriveSceneState([...broken.sceneEvents,repair.event]).destroyedObjectIds.includes('middle'));
+});
+
+test('legacy opening diagnostics never attach an adjacent, missing or wrong-storey host',()=>{
+  for(const [host,y,level] of [['wall',5,floor],['missing',4,floor],['wall',4,upper],[undefined,4,floor]]){
+    const win=feature('old','window',box(9,y,11,y+1),level,{interaction:{kind:'window',hostFeatureId:host}});
+    const map=copy(plan(wall(),win,feature('near','wall',box(4,y,24,y+1),level)));
+    assert.equal(openingIssues(map).length,1);
+    assert.equal(unsupportedOpenings(map,{destroyedObjectIds:['wall','near']}).size,0);
+    assert.deepEqual(map.features[1].interaction.hostFeatureId,host);
+  }
+});
+
+test('rotated long wall ledger: round-trip seam admits a metre walker only at the wide cut',()=>{
+  const c=Math.cos(Math.PI/36),s=Math.sin(Math.PI/36);
+  const w=(x,y)=>[3400+c*(x-27)-s*(y-10),2400+s*(x-27)+c*(y-10)];
+  const rect=(x,y,X,Y)=>box(x,y,X,Y).map(([u,v])=>w(u,v));
+  const m={...plan(feature('wall','wall',rect(21,14.1,33,15))),width:6000,height:5000};
+  const testWalk=walkingTest(m);
+  for(const width of [.6,2.4]){
+    const broken=cut(scene(),m,rect(30.5-width/2,13.9,30.5+width/2,15.2),'wall');
+    for(const [a,b] of [[13.3,16.3],[16.3,13.3]])for(const v of [30.5,32.6]){
+      const [x,y]=w(v,a);
+      assert.equal(testWalk(copy(broken),{id:'t',x,y,floorId:floor,elevationMeters:0,diameterMeters:1,placement:'map'},w(v,b)).valid,
+        width===2.4&&v===30.5);
+    }
+  }
+});

@@ -1,3 +1,4 @@
+import {bindMovementId, movementKind} from '../src/movement/operation-id.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -6,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createActorFromRulesetImport, createDefaultActor } from '../src/actor/index.js';
+import { pf1eRuleset } from '../src/rulesets/pf1e/index.js';
 import { infiniteHorrorRuleset } from '../src/rulesets/infinite-horror/index.js';
 import { INFINITE_HORROR_STATUS_DEFINITIONS } from '../src/rulesets/infinite-horror/statuses.js';
 import { isFogCellExplored } from '../src/vision/fog.js';
@@ -19,6 +21,11 @@ import { minimalReferencePackage } from '../maps/minimal/package.js';
 import { createNavigationGrid, nearestWalkablePoint } from '../src/engine/navigation.js';
 import { deriveSceneState } from '../src/engine/state.js';
 import { installServerPackageFixtures } from '../scripts/server-package-fixtures.mjs';
+
+// Construct the wire ID once, before attaching ACK and commit listeners.
+function testOperationId(revision, nonce, type) {
+  return movementKind([{type}]) === 'ordinary' ? bindMovementId(revision, nonce) : nonce;
+}
 
 const WEBSOCKET_WAIT_TIMEOUT_MS = 15_000;
 
@@ -261,7 +268,7 @@ test('split parties isolate snapshots, private chat, duplicate token IDs, motion
     assert.deepEqual(projected.state.preferences.chatSystem.messages.map(m => m.text),['hello both']);
     assert.equal((await requestWorldSnapshot(b.ws)).state.preferences.chatSystem.messages.length,3);
     const moved = waitForMessage(a.ws, msg => msg.type === 'document.batch.committed');
-    const operationId = 'journey';
+    const operationId = bindMovementId(revision, 'journey');
     const result = waitForMessage(b.ws, msg => msg.operationId === operationId && /\.(ack|denied)$/.test(msg.type));
     b.ws.send(JSON.stringify({ type:'document.batch', operationSchema:WORLD_OPERATION_SCHEMA_VERSION, operationId,
       baseRevision:revision, writes:[{ action:'update', intent:'token.move', document:{ type:'Token', id:'token-a',
@@ -351,7 +358,7 @@ test('confirmed large movement and private exploration survive an abrupt server 
     player.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: 'token-a' }));
     assert.equal((await sourceAck).revision, 2);
     const started = performance.now();
-    const moved = await sendWorldOperationsAndWait(player.ws, { type: 'world.operation', operationId: 'crash-large-move', baseRevision: 2,
+    const moved = await sendWorldOperationsAndWait(player.ws, { type: 'world.operation', operationId: bindMovementId(2, 'crash-large-move'), baseRevision: 2,
       operations: [{ type: 'token.move', payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 435, y: 10 } }] });
     assert.equal(moved.ack.revision, 3);
     assert.ok(performance.now() - started < 1000, 'Movement acknowledgement waited for long exploration');
@@ -364,10 +371,10 @@ test('confirmed large movement and private exploration survive an abrupt server 
     const durable = await durableWorld(mapDir);
     assert.equal(durable.state.preferences.worldV2.scenes[0].tokens.find(token => token.id === 'token-a').x, 435);
     assert.equal(Object.keys(durable.exploration.jobs).length, 2);
-    assert.equal(durable.exploration.jobs['crash-large-move:0'].totalSamples, 171);
+    assert.equal(durable.exploration.jobs[bindMovementId(2, 'crash-large-move') + ':0'].totalSamples, 171);
     assert.equal(JSON.stringify(payloads).includes('contextId'), false);
     assert.equal(JSON.stringify(payloads).includes('worldEpoch'), false);
-    assert.equal(JSON.stringify(payloads).includes('crash-large-move:0'), false);
+    assert.equal(JSON.stringify(payloads).includes(bindMovementId(2, 'crash-large-move') + ':0'), false);
     assert.equal(Object.hasOwn(player.welcome.world, 'exploration'), false);
     const exited = new Promise(resolve => runtime.child.once('exit', resolve));
     runtime.child.kill('SIGKILL'); await exited;
@@ -456,7 +463,7 @@ test('LAN trigger definitions stay GM-only during edit, duplicate ACK, player mo
     player.ws.send(JSON.stringify({ type: 'world.operation', operationId: 'player-zone-1', baseRevision: 2,
       operations: [{ type: 'scene.trigger', payload: { sceneId: scene.id, action: 'delete', triggerId: trigger.id } }] }));
     assert.equal((await denied).code, 'scene_trigger_gm_only');
-    const moved = await sendWorldOperationsAndWait(player.ws, { type: 'world.operation', operationId: 'player-crossing', baseRevision: 2,
+    const moved = await sendWorldOperationsAndWait(player.ws, { type: 'world.operation', operationId: bindMovementId(2, 'player-crossing'), baseRevision: 2,
       operations: [{ type: 'token.move', payload: { sceneId: scene.id, tokenId: 'token-a', placement: 'map', x: 14, y: 10 } }] });
     assert.equal(moved.ack.results[0].triggered, true);
     assert.equal(moved.ack.results[0].moveId, undefined);
@@ -571,13 +578,13 @@ test('batch Fog reset keeps only later movement, and feature exits and repositio
     gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' })); await initialized;
     const source = waitForMessage(gm.ws, value => value.type === 'vision.source.ack');
     gm.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: 'token-a' })); await source;
-    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'ordered-reset', baseRevision: 2,
+    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: bindMovementId(2, 'ordered-reset'), baseRevision: 2,
       operations: [{ type: 'token.move', payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 40, y: 10 } },
         { type: 'scene.fog.reset', payload: { sceneId: 'scene-test', partyId: 'party-a' } },
         { type: 'token.move', payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 70, y: 10 } }] });
     let durable = await durableWorld(mapDir);
-    assert.deepEqual(Object.keys(durable.exploration.jobs), ['ordered-reset:1']);
-    assert.deepEqual(durable.exploration.jobs['ordered-reset:1'].path.map(point => point.x), [40, 70]);
+    assert.deepEqual(Object.keys(durable.exploration.jobs), [bindMovementId(2, 'ordered-reset') + ':1']);
+    assert.deepEqual(durable.exploration.jobs[bindMovementId(2, 'ordered-reset') + ':1'].path.map(point => point.x), [40, 70]);
     const stored = structuredClone((await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.scenes[0].tokens.find(item => item.id === 'token-a'));
     Object.assign(stored, { placement: 'feature', featureId: 'demo-house', x: null, y: null });
     await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'enter-feature', baseRevision: 3,
@@ -586,16 +593,16 @@ test('batch Fog reset keeps only later movement, and feature exits and repositio
       appState: { preferences: { featureStates: {} } }, moverContext: { tokenId: 'token-a', elevationMeters: 0, diameterMeters: 1 } });
     const exit = nearestWalkablePoint(navigation, { x: 500, y: 470 }, 120);
     assert.ok(exit, 'Reference house has no safe exit');
-    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'feature-exit', baseRevision: 4,
+    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: bindMovementId(4, 'feature-exit'), baseRevision: 4,
       operations: [{ type: 'token.move', payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', ...exit } }] });
-    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'teleport', baseRevision: 5,
+    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: bindMovementId(5, 'teleport'), baseRevision: 5,
       operations: [{ type: 'token.reposition', payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 300, y: 10 } }] });
     const edited = structuredClone((await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.scenes[0].tokens.find(item => item.id === 'token-a'));
     edited.x = 400;
     await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'gm-token-update', baseRevision: 6,
       operations: [{ type: 'token.upsert', payload: { sceneId: 'scene-test', token: edited } }] });
     durable = await durableWorld(mapDir);
-    for (const id of ['feature-exit:0', 'teleport:0', 'gm-token-update:0']) {
+    for (const id of [bindMovementId(4, 'feature-exit') + ':0', bindMovementId(5, 'teleport') + ':0', 'gm-token-update:0']) {
       assert.equal(durable.exploration.jobs[id].path.length, 1);
       assert.equal(durable.exploration.jobs[id].totalSamples, 1);
     }
@@ -621,14 +628,14 @@ test('mixed accepted paths retain their operation-time door geometry and percept
     gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' })); await initialized;
     const source = waitForMessage(gm.ws, value => value.type === 'vision.source.ack');
     gm.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: 'token-a' })); await source;
-    const mixed = await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'mixed-door-path', baseRevision: 2,
+    const mixed = await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: bindMovementId(2, 'mixed-door-path'), baseRevision: 2,
       operations: [
         { type: 'scene.featureState.patch', payload: { sceneId: scene.id, featureId: 'door', patch: { open: true } } },
         { type: 'token.move', payload: { sceneId: scene.id, tokenId: 'token-a', x: 80, y: 50 } },
         { type: 'scene.featureState.patch', payload: { sceneId: scene.id, featureId: 'door', patch: { open: false } } },
       ] });
     const durable = await durableWorld(runtime.mapDir);
-    const movement = durable.exploration.jobs['mixed-door-path:1'], closed = durable.exploration.jobs['mixed-door-path:2'];
+    const movement = durable.exploration.jobs[bindMovementId(2, 'mixed-door-path') + ':1'], closed = durable.exploration.jobs[bindMovementId(2, 'mixed-door-path') + ':2'];
     assert.equal(movement.path.length, 2);
     assert.equal(movement.path[0].x, 10); assert.equal(movement.path[1].x, 80);
     assert.notEqual(movement.contextId, closed.contextId);
@@ -639,7 +646,7 @@ test('mixed accepted paths retain their operation-time door geometry and percept
       operations: [{ type: 'status.apply', payload: { scope: 'token', targetId: 'token-a', statusId: 'status-blinded' } }] });
     const statusQueue = await durableWorld(runtime.mapDir);
     assert.equal(statusQueue.exploration.jobs['blinded-circle:0'].path.length, 1);
-    assert.equal(statusQueue.exploration.jobs['mixed-door-path:1'].contextId, movement.contextId);
+    assert.equal(statusQueue.exploration.jobs[bindMovementId(2, 'mixed-door-path') + ':1'].contextId, movement.contextId);
     await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'burning-no-vision-circle', baseRevision: blinded.ack.revision,
       operations: [{ type: 'status.apply', payload: { scope: 'token', targetId: 'token-a', statusId: 'status-burning' } }] });
     assert.equal((await durableWorld(runtime.mapDir)).exploration.jobs['burning-no-vision-circle:0'], undefined);
@@ -659,7 +666,7 @@ test('source and Scene switches retain confirmed paths and recover them only int
     gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state, reason: 'init' })); await initialized;
     let ack = waitForMessage(gm.ws, value => value.type === 'vision.source.ack');
     gm.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: 'token-a' })); await ack;
-    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'before-scene-switch', baseRevision: 2,
+    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: bindMovementId(2, 'before-scene-switch'), baseRevision: 2,
       operations: [{ type: 'token.move', payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 70, y: 10 } }] });
     ack = waitForMessage(gm.ws, value => value.type === 'vision.source.ack');
     gm.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: null })); await ack;
@@ -667,7 +674,7 @@ test('source and Scene switches retain confirmed paths and recover them only int
       operations: [{ type: 'scene.activate', payload: { sceneId: 'scene-other' } }] });
     const pending = await durableWorld(mapDir);
     assert.equal(Object.keys(pending.exploration.jobs).length, 2);
-    assert.equal(pending.exploration.jobs['before-scene-switch:0'].sceneId, 'scene-test');
+    assert.equal(pending.exploration.jobs[bindMovementId(2, 'before-scene-switch') + ':0'].sceneId, 'scene-test');
     gm.ws.close(); gm = null; await stopServer(runtime, { removeMap: false });
     runtime = await startServer({}, mapDir);
     const drained = await waitForExplorationDrained(runtime);
@@ -692,7 +699,7 @@ test('Fog reset during a running Worker discards its obsolete results and cannot
     const ack = waitForMessage(gm.ws, value => value.type === 'vision.source.ack');
     gm.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: 'token-a' })); await ack;
     const baseline = await waitForExplorationDrained(runtime);
-    const moved = await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'move-before-running-reset',
+    const moved = await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: bindMovementId(baseline.revision, 'move-before-running-reset'),
       baseRevision: baseline.revision, operations: [{ type: 'token.move', payload: { sceneId: 'scene-test',
         tokenId: 'token-a', placement: 'map', x: 4260, y: 10 } }] });
     assert.ok(Object.keys((await durableWorld(runtime.mapDir)).exploration.jobs).length > 0);
@@ -1223,7 +1230,7 @@ test('LAN party lock stops player paths, then session-bound undo returns the par
     gm.ws.send(JSON.stringify({ type: 'access.user.create', name: 'Mover', defaultActorId: 'actor-a',
       ownership: { 'actor-a': 'owner', 'actor-b': 'owner' } }));
     player = await openAndHello(runtime.url, { name: 'Mover', requestedRole: 'player', claimCode: (await claimed).claimCode });
-    const message = (operationId, baseRevision, type, payload) => ({ type: 'world.operation', operationId, baseRevision,
+    const message = (nonce, baseRevision, type, payload) => ({ type: 'world.operation', operationId: testOperationId(baseRevision, nonce, type), baseRevision,
       operations: [{ type, payload: { sceneId: scene.id, ...payload } }] });
     async function denied(value, code) {
       const pending = waitForMessage(player.ws, reply => reply.type === 'world.operation.denied' && reply.operationId === value.operationId);
@@ -1279,8 +1286,8 @@ test('LAN validates closed gates and rolls back an entire group when one route h
       ownership: { 'actor-a': 'owner', 'actor-b': 'owner' },
     }));
     player = await openAndHello(runtime.url, { name: 'Navigation Player', requestedRole: 'player', claimCode: (await claimed).claimCode });
-    const move = (operationId, baseRevision, tokenIds = ['token-a']) => ({
-      type: 'world.operation', operationId, baseRevision, operations: [{
+    const move = (nonce, baseRevision, tokenIds = ['token-a']) => ({
+      type: 'world.operation', operationId: bindMovementId(baseRevision, nonce), baseRevision, operations: [{
         type: 'token.movePath', payload: {
           sceneId: 'scene-test', tokenId: 'token-a', tokenIds, method: 'drag',
           waypoints: [{ x: 3364, y: 1630 }],
@@ -1301,10 +1308,15 @@ test('LAN validates closed gates and rolls back an entire group when one route h
     await reject({ type: 'world.operation', operationId: 'forged-scene-reset', baseRevision: 1,
       operations: [{ type: 'scene.reset', payload: { sceneId: scene.id } }] }, 'scene_reset_gm_only');
     const direct = { type: 'token.move', payload: { sceneId: scene.id, tokenId: 'token-a', placement: 'map', x: 3364, y: 1630 } };
-    await reject({ type: 'world.operation', operationId: 'closed-gate-legacy', baseRevision: 1, operations: [direct] });
-    await reject({ type: 'world.operation', operationId: 'forged-reposition', baseRevision: 1,
+    // Old and rebound IDs must fail before a normal move can be considered.
+    await reject({ type: 'world.operation', operationId: 'v0-move', baseRevision: 1,
+      operations: [direct] }, 'movement_revision_required');
+    await reject({ type: 'world.operation', operationId: bindMovementId(0, 'prior-move'), baseRevision: 1,
+      operations: [direct] }, 'movement_revision_mismatch');
+    await reject({ type: 'world.operation', operationId: bindMovementId(1, 'closed-gate-legacy'), baseRevision: 1, operations: [direct] });
+    await reject({ type: 'world.operation', operationId: bindMovementId(1, 'forged-reposition'), baseRevision: 1,
       operations: [{ ...direct, type: 'token.reposition' }] }, 'token_reposition_gm_only');
-    await reject({ type: 'world.operation', operationId: 'cross-scene-move', baseRevision: 1,
+    await reject({ type: 'world.operation', operationId: bindMovementId(1, 'cross-scene-move'), baseRevision: 1,
       operations: [{ ...direct, payload: { ...direct.payload, sceneId: inactive.id } }] }, 'scene_not_active');
     const inactivePath = move('cross-scene-path', 1);
     inactivePath.operations[0].payload.sceneId = inactive.id;
@@ -1322,7 +1334,7 @@ test('LAN validates closed gates and rolls back an entire group when one route h
         tokenId: 'token-a', sceneId: inactive.id, patch: { vision: { preciseRangeOverrideMeters: 12 } },
       } },
     ] }, 'scene_not_active');
-    await reject({ type: 'world.operation', operationId: 'forged-feature-entry', baseRevision: 1,
+    await reject({ type: 'world.operation', operationId: bindMovementId(1, 'forged-feature-entry'), baseRevision: 1,
       operations: [{ type: 'token.move', payload: { sceneId: scene.id, tokenId: 'token-a', placement: 'feature', featureId: 'gate-north' } }] }, 'feature_transition_forbidden');
     await sendWorldOperationsAndWait(gm.ws, {
       type: 'world.operation', operationId: 'open-navigation-gate', baseRevision: 1,
@@ -1337,12 +1349,12 @@ test('LAN validates closed gates and rolls back an entire group when one route h
     const final = await requestWorldSnapshot(gm.ws);
     assert.deepEqual(final.state.preferences.worldV2.scenes[0].tokens.map(token => [token.x, token.y]), [[3364, 1630], [3420, 1470]]);
     const wal = await waitForWalRecord(path.join(runtime.mapDir, 'world.operations.ndjson'), record => record.revision === 3);
-    assert.equal(wal.operationId, 'open-gate-route');
+    assert.equal(wal.operationId, bindMovementId(2, 'open-gate-route'));
     const rooted = { type: 'status.apply', payload: { scope: 'token', targetId: 'token-a', statusId: 'status-rooted' } };
-    await reject({ type: 'world.operation', operationId: 'root-and-move', baseRevision: 3,
+    await reject({ type: 'world.operation', operationId: bindMovementId(3, 'root-and-move'), baseRevision: 3,
       operations: [rooted, { ...direct, payload: { ...direct.payload, y: 1650 } }] }, 'status_movement_forbidden');
     assert.equal((await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.scenes[0].tokens[0].effects.length, 0);
-    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: 'gm-relocate', baseRevision: 3,
+    await sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId: bindMovementId(3, 'gm-relocate'), baseRevision: 3,
       operations: [{ ...direct, type: 'token.reposition', payload: { ...direct.payload, y: 1470 } }] });
     const restored = await requestWorldSnapshot(gm.ws);
     assert.equal(restored.revision, 4);
@@ -1488,7 +1500,7 @@ test('generic World operations commit atomically, broadcast patches, and recover
     actor.notes = 'updated through actor.upsert';
     const operation = {
       type: 'world.operation',
-      operationId: 'generic-batch-1',
+      operationId: bindMovementId(1, 'generic-batch-1'),
       baseRevision: 1,
       operations: [
         { type: 'actor.upsert', payload: { actor } },
@@ -1554,9 +1566,9 @@ test('generic World operations commit atomically, broadcast patches, and recover
     assert.equal(invalid.revision, 3);
 
     const malformedPromise = waitForMessage(gm.ws, message =>
-      message.type === 'world.operation.denied' && message.operationId === 'generic-malformed-1');
+      message.type === 'world.operation.denied' && message.operationId === bindMovementId(3, 'generic-malformed-1'));
     gm.ws.send(JSON.stringify({
-      type: 'world.operation', operationId: 'generic-malformed-1', baseRevision: 3,
+      type: 'world.operation', operationId: bindMovementId(3, 'generic-malformed-1'), baseRevision: 3,
       operations: [{
         type: 'token.move', payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', y: 4 },
       }],
@@ -1592,7 +1604,7 @@ test('generic World operations reuse Player ownership and status permission chec
     });
 
     const moved = await sendWorldOperationsAndWait(player.ws, {
-      type: 'world.operation', operationId: 'player-owned-move-1', baseRevision: 1,
+      type: 'world.operation', operationId: bindMovementId(1, 'player-owned-move-1'), baseRevision: 1,
       operations: [{
         type: 'token.move',
         payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 16, y: 18 },
@@ -1617,9 +1629,9 @@ test('generic World operations reuse Player ownership and status permission chec
     assert.equal(combat.committed.revision, 3);
 
     const turnDeniedPromise = waitForMessage(player.ws, message =>
-      message.type === 'world.operation.denied' && message.operationId === 'player-wrong-turn-1');
+      message.type === 'world.operation.denied' && message.operationId === bindMovementId(3, 'player-wrong-turn-1'));
     player.ws.send(JSON.stringify({
-      type: 'world.operation', operationId: 'player-wrong-turn-1', baseRevision: 3,
+      type: 'world.operation', operationId: bindMovementId(3, 'player-wrong-turn-1'), baseRevision: 3,
       operations: [{
         type: 'token.move',
         payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 20, y: 22 },
@@ -1730,7 +1742,7 @@ test('LAN writes every revision to WAL and atomically compacts after 100 revisio
     await initialized;
     for (let index = 0; index < 98; index += 1) {
       await sendWorldOperationsAndWait(gm.ws, {
-        type: 'world.operation', operationId: `backup-move-${index}`, baseRevision: index + 1,
+        type: 'world.operation', operationId: bindMovementId(index + 1, `backup-move-${index}`), baseRevision: index + 1,
         operations: [{ type: 'token.move', payload: {
           sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 10 + index, y: 10,
         } }],
@@ -1738,7 +1750,7 @@ test('LAN writes every revision to WAL and atomically compacts after 100 revisio
     }
     assert.deepEqual((await readdir(path.join(runtime.mapDir, 'backups'))).filter(name => name.startsWith('world.backup.')), []);
     await sendWorldOperationsAndWait(gm.ws, {
-      type: 'world.operation', operationId: 'backup-move-98', baseRevision: 99,
+      type: 'world.operation', operationId: bindMovementId(99, 'backup-move-98'), baseRevision: 99,
       operations: [{ type: 'token.move', payload: {
         sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 40, y: 10,
       } }],
@@ -1914,7 +1926,7 @@ test('GM status protocol is authoritative, revisioned, durable, and idempotent',
     );
 
     const featureCommit = await sendWorldOperationsAndWait(gm.ws, {
-      type: 'world.operation', operationId: 'feature-world-1', baseRevision: 7,
+      type: 'world.operation', operationId: bindMovementId(7, 'feature-world-1'), baseRevision: 7,
       operations: [
         { type: 'token.move', payload: { sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 42, y: 10 } },
         { type: 'status.apply', payload: { scope: 'actor', targetId: 'actor-a', statusId: 'status-rooted' } },
@@ -1926,7 +1938,7 @@ test('GM status protocol is authoritative, revisioned, durable, and idempotent',
     assert.equal(featureCommit.committed.changes.find(change => change.document.type === 'Actor').changed.effects[0].definitionId, 'status-rooted');
 
     const walRecord = await waitForWalRecord(path.join(runtime.mapDir, 'world.operations.ndjson'), value => value?.revision === 8);
-    assert.equal(walRecord.operationId, 'feature-world-1');
+    assert.equal(walRecord.operationId, bindMovementId(7, 'feature-world-1'));
     assert.match(walRecord.checksum, /^[0-9a-f]{64}$/);
 
     player.ws.close();
@@ -2078,6 +2090,12 @@ test('GM approves Player identity; controlled Token operations succeed while uno
     assert.equal(gm.welcome.session.role, 'gm');
 
     const state1 = initialWorldV2();
+    // A positive combat move requires a ruleset with an action budget.
+    const world = state1.preferences.worldV2;
+    world.ruleset = { id: pf1eRuleset.id, version: pf1eRuleset.version };
+    world.actors = world.actors.map(({id, name}) => createDefaultActor({id, name, ruleset: pf1eRuleset}));
+    world.statusDefinitions = [];
+    Object.assign(state1.preferences.entitySystem, {actors: world.actors, statusDefinitions: []});
     const initSnapshot = waitForMessage(gm.ws, message => message.type === 'world.snapshot' && message.revision === 1);
     gm.ws.send(JSON.stringify({ type: 'world.push', baseRevision: 0, state: state1, reason: 'gm-init' }));
     await initSnapshot;
@@ -2108,7 +2126,7 @@ test('GM approves Player identity; controlled Token operations succeed while uno
     assert.equal(activeWelcome.world.revision, 1);
 
     const owned = await sendWorldOperationsAndWait(player.ws, {
-      type: 'world.operation', operationId: 'owned-move-1', baseRevision: 1,
+      type: 'world.operation', operationId: bindMovementId(1, 'owned-move-1'), baseRevision: 1,
       operations: [{ type: 'token.move', payload: {
         sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 12, y: 11,
       } }],
@@ -2116,9 +2134,9 @@ test('GM approves Player identity; controlled Token operations succeed while uno
     assert.equal(owned.committed.revision, 2);
 
     const unownedDenied = waitForMessage(player.ws, message =>
-      message.type === 'world.operation.denied' && message.operationId === 'unowned-move-1');
+      message.type === 'world.operation.denied' && message.operationId === bindMovementId(2, 'unowned-move-1'));
     player.ws.send(JSON.stringify({
-      type: 'world.operation', operationId: 'unowned-move-1', baseRevision: 2,
+      type: 'world.operation', operationId: bindMovementId(2, 'unowned-move-1'), baseRevision: 2,
       operations: [{ type: 'token.move', payload: {
         sceneId: 'scene-test', tokenId: 'token-b', placement: 'map', x: 19, y: 20,
       } }],
@@ -2140,9 +2158,9 @@ test('GM approves Player identity; controlled Token operations succeed while uno
     assert.equal(combat.committed.revision, 3);
 
     const turnDenied = waitForMessage(player.ws, message =>
-      message.type === 'world.operation.denied' && message.operationId === 'wrong-turn-1');
+      message.type === 'world.operation.denied' && message.operationId === bindMovementId(3, 'wrong-turn-1'));
     player.ws.send(JSON.stringify({
-      type: 'world.operation', operationId: 'wrong-turn-1', baseRevision: 3,
+      type: 'world.operation', operationId: bindMovementId(3, 'wrong-turn-1'), baseRevision: 3,
       operations: [{ type: 'token.move', payload: {
         sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 14, y: 13,
       } }],
@@ -2161,7 +2179,7 @@ test('GM approves Player identity; controlled Token operations succeed while uno
     });
 
     const allowed = await sendWorldOperationsAndWait(player.ws, {
-      type: 'world.operation', operationId: 'own-turn-1', baseRevision: 4,
+      type: 'world.operation', operationId: bindMovementId(4, 'own-turn-1'), baseRevision: 4,
       operations: [{ type: 'token.move', payload: {
         sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 14, y: 13,
       } }],
@@ -2913,9 +2931,9 @@ test('LAN shares explored fog by party while keeping realtime vision per session
       'party-a', { x: 10, y: 35 }), true);
 
     const teammateMoveCommit = waitForMessage(playerB.ws, message =>
-      message.type === 'world.operation.committed' && message.operationId === 'fog-source-move');
+      message.type === 'world.operation.committed' && message.operationId === bindMovementId(teammateBeforeMove.revision, 'fog-source-move'));
     const move = await sendWorldOperationsAndWait(playerA.ws, {
-      type: 'world.operation', operationId: 'fog-source-move', baseRevision: teammateBeforeMove.revision,
+      type: 'world.operation', operationId: bindMovementId(teammateBeforeMove.revision, 'fog-source-move'), baseRevision: teammateBeforeMove.revision,
       operations: [{ type: 'token.move', payload: {
         sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 45, y: 10,
       } }],
@@ -2940,24 +2958,24 @@ test('LAN shares explored fog by party while keeping realtime vision per session
     const concurrentRevision = (await requestWorldSnapshot(playerA.ws)).revision;
     const concurrentCommitA = waitForMessage(playerA.ws, message =>
       message.type === 'world.operation.committed'
-      && ['fog-concurrent-a', 'fog-concurrent-b'].includes(message.operationId));
+      && [bindMovementId(concurrentRevision, 'fog-concurrent-a'), bindMovementId(concurrentRevision, 'fog-concurrent-b')].includes(message.operationId));
     const concurrentResultA = waitForMessage(playerA.ws, message =>
       ['world.operation.ack', 'world.operation.denied'].includes(message.type)
-      && message.operationId === 'fog-concurrent-a');
+      && message.operationId === bindMovementId(concurrentRevision, 'fog-concurrent-a'));
     const concurrentCommitB = waitForMessage(playerB.ws, message =>
       message.type === 'world.operation.committed'
-      && ['fog-concurrent-a', 'fog-concurrent-b'].includes(message.operationId));
+      && [bindMovementId(concurrentRevision, 'fog-concurrent-a'), bindMovementId(concurrentRevision, 'fog-concurrent-b')].includes(message.operationId));
     const concurrentResultB = waitForMessage(playerB.ws, message =>
       ['world.operation.ack', 'world.operation.denied'].includes(message.type)
-      && message.operationId === 'fog-concurrent-b');
+      && message.operationId === bindMovementId(concurrentRevision, 'fog-concurrent-b'));
     const concurrentOperationA = {
-      type: 'world.operation', operationId: 'fog-concurrent-a', baseRevision: concurrentRevision,
+      type: 'world.operation', operationId: bindMovementId(concurrentRevision, 'fog-concurrent-a'), baseRevision: concurrentRevision,
       operations: [{ type: 'token.move', payload: {
         sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 100, y: 10,
       } }],
     };
     const concurrentOperationB = {
-      type: 'world.operation', operationId: 'fog-concurrent-b', baseRevision: concurrentRevision,
+      type: 'world.operation', operationId: bindMovementId(concurrentRevision, 'fog-concurrent-b'), baseRevision: concurrentRevision,
       operations: [{ type: 'token.move', payload: {
         sceneId: 'scene-test', tokenId: 'token-a', placement: 'map', x: 45, y: 100,
       } }],
@@ -2985,10 +3003,10 @@ test('LAN shares explored fog by party while keeping realtime vision per session
     const finalDurable = await waitForExplorationDrained(runtime);
     assert.equal(denied.code, 'revision_conflict');
     assert.equal(Object.hasOwn(denied, 'state'), false);
-    const deniedSocket = denied.operationId === 'fog-concurrent-a' ? playerA.ws : playerB.ws;
+    const deniedSocket = denied.operationId === bindMovementId(concurrentRevision, 'fog-concurrent-a') ? playerA.ws : playerB.ws;
     const deniedState = (await requestWorldSnapshot(deniedSocket)).state;
     const deniedVisionSource = deniedState.preferences.audienceVision.source;
-    if (denied.operationId === 'fog-concurrent-a') assert.equal(deniedVisionSource.tokenId, 'token-a');
+    if (denied.operationId === bindMovementId(concurrentRevision, 'fog-concurrent-a')) assert.equal(deniedVisionSource.tokenId, 'token-a');
     else assert.equal(deniedVisionSource, null);
 
     playerA.ws.close();
@@ -3040,7 +3058,7 @@ test('LAN movement and Fog fast path matches a fresh private Audience projection
     });
     const before = player.welcome.world.state;
     const moved = await sendWorldOperationsAndWait(player.ws, {
-      type: 'world.operation', operationId: 'projection-fast-path-move', baseRevision: 1,
+      type: 'world.operation', operationId: bindMovementId(1, 'projection-fast-path-move'), baseRevision: 1,
       operations: [{ type: 'token.move', payload: {
         sceneId: world.activeSceneId, tokenId: source.id, placement: 'map', x: 12, y: 10,
       } }],
@@ -3514,9 +3532,9 @@ test('LAN house requests require GM review, revalidate movers, and return to the
   };
   let seq = 0;
   async function mutate(type, data) {
-    const operationId = 'portal-test-' + (++seq);
     await waitForExplorationDrained(runtime);
     const { revision } = await requestWorldSnapshot(gm.ws);
+    const operationId = testOperationId(revision, 'portal-test-' + (++seq), type);
     const reply = waitForMessage(gm.ws, m => m.operationId === operationId && /\.(ack|denied)$/.test(m.type));
     gm.ws.send(JSON.stringify({ type: 'world.operation', operationId, baseRevision: revision,
       operations: [{ type, payload: { sceneId: seed.id, ...data } }] }));
@@ -3577,6 +3595,11 @@ test('LAN house requests require GM review, revalidate movers, and return to the
     assert.equal((await result(gm, { ...review, requestId })).code, 'portal_review_denied');
     return active(player);
   }
+  // Keep the first visit genuinely clean. The split party below deliberately
+  // explores the same home and must keep that exploration after returning.
+  const cleared = waitForMessage(player.ws, m => m.type === 'vision.source.ack');
+  player.ws.send(JSON.stringify({ type: 'vision.source.set', tokenId: null }));
+  await cleared;
   const house = await approve();
   const back = house.dynamicPortals.find(p => p.isReturnPortal);
   assert.equal(back.targetSceneId, seed.id);
@@ -3621,6 +3644,8 @@ test('LAN house requests require GM review, revalidate movers, and return to the
   request.portalId = separate.dynamicPortals.find(p => p.isReturnPortal).id;
   const reunited = await approve();
   assert.equal(reunited.id, seed.id);
+  const keptHouse = (await durableWorld(dir)).state.preferences.worldV2.scenes.find(s => s.id === separate.id);
+  assert.deepEqual(keptHouse?.fog.exploredByParty['party-a'], exploredHouse.fog.exploredByParty['party-a']);
   assert.equal((await active(gm)).id, seed.id);
   assert.equal(reunited.tokens.filter(t => t.id === scout.id).length, 1);
   await mutate('scene.party', { action: 'return', groupId });
@@ -3655,7 +3680,7 @@ test('LAN creates canonical owned summons and orbs without generic template gran
     coOwner = await claimOwner('Co-owner');
     let revision = 1, seq = 0;
     async function submit(client, type, payload, denied = null) {
-      const operationId = 'aff-' + (++seq);
+      const operationId = testOperationId(revision, 'aff-' + (++seq), type);
       const reply = waitForMessage(client.ws, m => m.operationId === operationId && ['document.batch.ack','document.batch.denied'].includes(m.type));
       client.ws.send(JSON.stringify({ type: 'document.batch', operationSchema: WORLD_OPERATION_SCHEMA_VERSION, operationId, baseRevision: revision,
         writes: worldOperationsToDocumentWrites([{ type, payload: { sceneId: 'scene-test', ...payload } }], { worldId: 'world-test', sceneId: 'scene-test', operationId }) }));
@@ -3766,7 +3791,8 @@ test('pit movement verifies the landing, keeps GM-only reposition and restores t
       const token = snapshot.state.preferences.worldV2.scenes[0].tokens.find(t => t.id === 'token-a');
       return [token.x, token.y, token.elevationMeters];
     };
-    async function move(operationId, type, changes, denied) {
+    async function move(nonce, type, changes, denied) {
+      const operationId = testOperationId(revision, nonce, type);
       const payload = { sceneId: scene.id, tokenId: 'token-a', placement: 'map', movementMode: 'walk', ...changes };
       const pending = waitForMessage(player.ws, m => m.operationId === operationId && ['document.batch.ack', 'document.batch.denied'].includes(m.type));
       player.ws.send(JSON.stringify({ type: 'document.batch', operationId, baseRevision: revision,
@@ -3826,7 +3852,7 @@ test('tavern window and light writes use controlled tokens and preserve GM and o
     let revision = 1, seq = 0;
     const snapshot = async () => (await requestWorldSnapshot(gm.ws)).state.preferences.worldV2.scenes[0];
     async function submit(client, type, fields, denied) {
-      const operationId = 'tavern-' + (++seq);
+      const operationId = testOperationId(revision, 'tavern-' + (++seq), type);
       const payload = { sceneId: scene.id, ...fields };
       const writes = worldOperationsToDocumentWrites([{ type, payload }], { worldId: 'world-test', sceneId: scene.id, operationId });
       const pending = waitForMessage(client.ws, m => m.operationId === operationId && ['document.batch.ack', 'document.batch.denied'].includes(m.type));
@@ -3904,7 +3930,7 @@ test('a player can drop only their own nearby token through a live tavern slab b
     player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: (await claim).claimCode });
     let revision = 1, seq = 0;
     async function submit(client, type, fields, denied) {
-      const operationId = 'slab-' + (++seq);
+      const operationId = testOperationId(revision, 'slab-' + (++seq), type);
       const writes = worldOperationsToDocumentWrites([{ type, payload: { sceneId: scene.id, ...fields } }],
         { worldId: 'world-test', sceneId: scene.id, operationId });
       const pending = waitForMessage(client.ws, m => m.operationId === operationId && ['document.batch.ack', 'document.batch.denied'].includes(m.type));
@@ -3993,7 +4019,7 @@ test('physical tavern breach resolves a controlled drag on the server and surviv
     player = await openAndClaim(runtime.url, { name: 'Scout', claimCode: (await claim).claimCode });
     let revision = 1, seq = 0;
     async function submit(client, type, payload, denial) {
-      const operationId = 'physical-' + (++seq);
+      const operationId = testOperationId(revision, 'physical-' + (++seq), type);
       const writes = worldOperationsToDocumentWrites([{ type, payload: { sceneId: scene.id, ...payload } }],
         { worldId: 'world-test', sceneId: scene.id, operationId });
       const pending = waitForMessage(client.ws, m => m.operationId === operationId
@@ -4130,7 +4156,8 @@ test('LAN monster health grants remain per player across movement, damage, resta
       first.state = snapshot.state;
       return snapshot;
     }
-    async function commit(operationId, type, payload) {
+    async function commit(nonce, type, payload) {
+      const operationId = testOperationId(revision, nonce, type);
       const broadcasts = [first, second].map(peer => waitForMessage(peer.ws,
         m => m.type === 'world.operation.committed' && m.operationId === operationId));
       const done = sendWorldOperationsAndWait(gm.ws, { type: 'world.operation', operationId, baseRevision: revision,

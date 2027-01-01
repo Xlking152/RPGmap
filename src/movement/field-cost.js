@@ -6,9 +6,10 @@ import { insideIntervals } from '../scene/field-space.js';
 // override cancels only L1 debris. Added difficult fields, pits and authored
 // zones remain independent, so a cancellation cannot erase a second source.
 export function fieldCost(active,map,derived,grid,from,to,floorId,mode) {
-  if(mode==='fly'||!active?.length)return;
-  const charged=active.filter(f=>f.floorId===floorId&&(f.difficult||f.clearRubble));
-  if(!charged.length)return;
+  if(mode==='fly')return;
+  const authored=map.difficultTerrainZones?.length;
+  const charged=(active||[]).filter(f=>f.floorId===floorId&&(f.difficult||f.clearRubble));
+  if(!charged.length&&!authored)return;
   const a={...from,floorId},b={...to,floorId},parts=[];
   const add=(f,type)=>{
     for(const [lo,hi] of insideIntervals(f,a,b,mode))parts.push({lo,hi,type});
@@ -22,7 +23,7 @@ export function fieldCost(active,map,derived,grid,from,to,floorId,mode) {
     if(f.clearRubble)add(f,-1);
     if(f.difficult)add(f,1);
   }
-  if(!parts.length)return;
+  if(!parts.length&&!authored)return;
   if(floorId===street) {
     for(const r of derived.craterRegions||[])staticRegion(r.polygon,1);
     for(const r of derived.l1Regions||[])staticRegion(r.polygon,0);

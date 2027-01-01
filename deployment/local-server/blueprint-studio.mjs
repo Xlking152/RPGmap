@@ -87,7 +87,7 @@ export async function blueprintStudioRequest({project,request}) {
       Object.keys(a).length===1 && known.has(a.id)?known.get(a.id):a)}};
   }
   const diameter=request.diameter ?? 1;
-  if(![1,5,10,20].includes(diameter)) throw Error('不支持的棋子体型。');
+  if(![1,1.5,5,10,20].includes(diameter)) throw Error('不支持的棋子体型。');
   const result=blueprintRequest(project,request);
   if(informational.has(request.action)) return result;
 

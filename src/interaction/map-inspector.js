@@ -41,11 +41,19 @@ export function createFeatureMapInspector() {
       let destroyed = false;
       const off = [];
 
+      function pick(latlng) {
+        if(!latlng||api.occlusionEditor?.active||['aoe','action-aim'].includes(api.getTool?.()))return null;
+        if(api.interaction?.inspectionTargets)return api.interaction.inspectionTargets(latLngToWorld(latlng,api.mapPackage.height))[0]||null;
+        return featureAtMapLatLng(latlng,api.mapPackage);
+      }
       function syncHighlight() {
+        const current=api.mapPackage.features?.find(f=>f.id===selectedFeatureId);
+        const allowed=current && !['aoe','action-aim'].includes(api.getTool?.()) && api.interaction?.discovered?.(current)!==false
+          && api.interaction?.selectedFeatureId!==null;
         for (const node of mapElement.querySelectorAll?.('[data-feature-id]') || []) {
           node.classList.toggle(
             'interaction-selected',
-            Boolean(selectedFeatureId) && String(node.dataset?.featureId || '') === String(selectedFeatureId),
+            Boolean(allowed) && String(node.dataset?.featureId || '') === String(selectedFeatureId),
           );
         }
       }
@@ -55,7 +63,7 @@ export function createFeatureMapInspector() {
         const tool = api.getTool?.() || 'pan';
         if (!['pan', 'inspect'].includes(tool)) return;
         if (ignoredTarget(event.originalEvent?.target)) return;
-        const feature = featureAtMapLatLng(event.latlng, api.mapPackage);
+        const feature = pick(event.latlng);
         if (!feature) {
           if (tool === 'inspect') api.setStatus?.('地物检查：点击建筑、城墙、城门、树木或桥梁查看信息');
           return;
@@ -71,7 +79,8 @@ export function createFeatureMapInspector() {
         selectedFeatureId = event.detail?.id || event.detail?.featureId || null;
         syncHighlight();
       }));
-      off.push(api.on?.('state:import', syncHighlight));
+      for(const event of ['state:import','multiplayer:capabilities','tool:change','scene:content-change','vision:source-change','floor:change','token:move'])
+        off.push(api.on?.(event,syncHighlight));
       off.push(api.on?.('runtime:ready', syncHighlight));
       off.push(api.on?.('app:destroy', () => {
         destroyed = true;
@@ -81,7 +90,7 @@ export function createFeatureMapInspector() {
 
       api.featureMapInspector = Object.freeze({
         inspectAtLatLng(latlng) {
-          const feature = featureAtMapLatLng(latlng, api.mapPackage);
+          const feature = pick(latlng);
           if (!feature) return null;
           selectedFeatureId = String(feature.id);
           api.selectFeature(feature.id, { switchTab: true });

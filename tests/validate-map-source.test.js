@@ -44,7 +44,7 @@ function minimalValidMap(overrides = {}) {
 test('Lanzhou 1.2.0 export passes validateMapSource with zero errors and preserves frozen fingerprint', async t => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-validate-lz-'));
   t.after(() => rm(out, { recursive: true, force: true }));
-  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--out', out], { cwd: root, windowsHide: true, stdio: 'pipe' });
+  execFileSync(process.execPath, ['scripts/export-map-packages.mjs', '--map-version', '1.2.0', '--out', out], { cwd: root, windowsHide: true, stdio: 'pipe' });
   const archive = inspectMapArchive(await readFile(path.join(out, '北宋兰州城-1.2.0.rpgmap')));
   assert.equal(archive.fingerprint, '82096099e2cdff3c1104b65cb3ccbc980eeacf1bef71431778d4f084deb18e43');
   const assetIndex = JSON.parse(await readFile(path.join(root, '素材库', '资源索引.json'), 'utf8'));

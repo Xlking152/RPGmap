@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { on, once } from 'node:events';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bindMovementId, movementKind } from '../src/movement/operation-id.js';
 import { worldOperationsToDocumentWrites } from '../src/documents/protocol.js';
 
 export const checkout=fileURLToPath(new URL('../',import.meta.url));
@@ -92,11 +93,18 @@ export async function startHost(root,{source=checkout,readOnly=false}={}){
       ...(login?{requestedRole:'player',name:'斥候',...login}:{requestedRole:'gm',name:'主持人',gmSecret})},m=>m.type==='welcome');
     if(login)assert.equal(welcome.identity.status,'active');
     const snapshot=()=>send({type:'world.snapshot.request'},m=>m.type==='world.snapshot'&&m.reason==='request');
-    async function submit(operations,{denied=false,baseRevision,operationId=randomUUID(),documents=false}={}){
+    async function submit(operations,{denied=false,baseRevision,operationId,documents=false,disconnectAfterSend=false}={}){
       const snap=(baseRevision===undefined||documents)?await snapshot():null;
+      if(operationId===undefined) operationId=movementKind(operations)==='ordinary'
+        ? bindMovementId(baseRevision??snap.revision,randomUUID()):randomUUID();
       const type=documents?'document.batch':'world.operation';
       const body=documents?{operationSchema,writes:worldOperationsToDocumentWrites(operations,
         {operationId,sceneId:worldOf(snap).activeSceneId,worldId:worldOf(snap).id})}:{operations};
+      if(disconnectAfterSend){
+        ws.send(JSON.stringify({type,...body,operationId,baseRevision:baseRevision??snap.revision}));
+        await close();
+        return {operationId,ackConsumed:false};
+      }
       const start=performance.now();
       const msg=await send({type,...body,operationId,baseRevision:baseRevision??snap.revision},
         m=>m.operationId===operationId&&[type+'.ack',type+'.denied'].includes(m.type));
@@ -112,7 +120,8 @@ export async function startHost(root,{source=checkout,readOnly=false}={}){
       await closed;
       sockets.delete(ws);
     }
-    return {snapshot,submit,claim,captures,close,token:welcome.contentToken,login:identity||login,
+    return {capabilities:welcome.capabilities,updateRights:(userId,ownership,defaultActorId='red')=>send({type:'access.user.update',userId,defaultActorId,ownership},m=>m.type==='access.snapshot'),
+      snapshot,submit,claim,captures,close,token:welcome.contentToken,login:identity||login,
       apply:(...ops)=>submit(ops),deny:(...ops)=>submit(ops,{denied:true})};
   }
   try{

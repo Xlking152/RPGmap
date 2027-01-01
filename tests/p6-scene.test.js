@@ -9,7 +9,7 @@ import { previewEnvironment } from '../src/scene/environment-change.js';
 import { checkFieldTurn } from '../src/scene/field-session.js';
 import { checkFields } from '../src/scene/field-config.js';
 import { activeFields,fieldFeatures } from '../src/scene/field-space.js';
-import { exposedFields } from '../src/effects/terrain-fields.js';
+import { createFieldLayer, exposedFields } from '../src/effects/terrain-fields.js';
 import { createMovementAuthority } from '../src/movement/authority.js';
 import { spellFootprint } from '../src/scene/spell-footprint.js';
 import { previewActionArea,commitActionArea } from '../src/actions/area-impact.js';
@@ -569,4 +569,153 @@ test('P6 a pending P5 judgment cannot be bypassed by relocating its pawn during 
   const cleared=edit(stepped,{action:'decide',taskId:pending.id,decision:{kind:'pass'}});
   const {next}=cast(cleared,plan(cleared,'pit',{point:at(9)}));
   assert.equal(token(next).elevationMeters,-6);
+});
+
+test('A01 encounter: open, request, reject stale, remove once, undo and reconnect',()=>{
+  const door={id:'door',category:'door',floorId:'one',layer:'L4',mode:'object',center:[5,10],
+    interaction:{kind:'door'},geometry:{type:'polygon',points:box(4.8,9,5.2,11)},
+    capabilities:{openable:true,destructible:true}};
+  const {state,context,op}=host([at(4)],{features:[door]});
+  const start=op(state,'scene.door.use',{featureId:'door',action:'open',tokenId:'pawn-0'});
+  assert.equal(scene(start).featureStates.door.open,true);
+  const ask={sceneId:'home',worldId:'world',tokenId:'pawn-0',requestId:'panel',action:'request',
+    target:{featureId:'door'},text:'把门板拆下来堵楼梯'};
+  const player=(s,p)=>applyWorldOperations(s,[{type:'scene.freeAction',payload:p}],
+    {...context,source:{role:'player',userId:'p'}}).state;
+  const pending=player(start,ask);
+  assert.deepEqual(scene(start),scene(pending));
+  assert.equal(player(pending,ask).preferences.chatSystem.messages.length,1);
+  assert.throws(()=>player(pending,{...ask,action:'approve'}));
+  const decide=(s,action)=>op(s,'scene.freeAction',{...ask,action});
+  const stale=json(pending);
+  scene(stale).tokens=[];
+  assert.throws(()=>decide(stale,'remove'));
+  for(const a of ['approve','partial','reject'])assert.deepEqual(scene(decide(pending,a)),scene(start));
+  const removed=decide(loading(start,decide(pending,'check')),'remove');
+  assert.ok(derived(removed).destroyedObjectIds.includes('door'));
+  assert.equal(scene(decide(json(removed),'remove')).sceneEvents.length,1);
+  assert.throws(()=>player(removed,{...ask,requestId:'stale'}));
+  const restored=decide(loading(start,removed),'undo');
+  assert.deepEqual(derived(restored).destroyedObjectIds,[]);
+  assert.throws(()=>decide(restored,'remove'));
+});
+
+import {assertMeleeReach} from '../src/actions/targeting.js';
+import {applyActionResolutionToState} from '../src/actions/resolution.js';
+import {remainingSpeed,knownRoute} from '../src/movement/distance.js';
+test('A01 melee / distance, floor, solids and moved target before confirmation',()=>{
+  const {state,map}=host([at(4),at(7)]);
+  const s=scene(state),a=token(state),b=token(state,1);
+  a.diameterMeters=2;b.diameterMeters=1;
+  const check=()=>assertMeleeReach(s,map,a,b,1.5);
+  assert.equal(check().centerDistanceMeters,3);
+  assert.equal(check().effectiveDistanceMeters,1.5);
+  b.x=6.99;assert.ok(check().inRange);
+  b.floorId='two';assert.throws(check);b.floorId='one';
+  map.features.push({id:'partition',category:'wall',floorId:'one',geometry:{type:'polygon',points:box(5.3,8,5.5,12)},
+    capabilities:{navigation:{blocks:true,blockingHeightMeters:3}}});
+  assert.throws(check);map.features=[];
+  b.x=7.01;assert.throws(check);
+  const before=json(state);
+  assert.throws(()=>applyActionResolutionToState(state,{mode:'gm-review',caster:{tokenId:a.id},
+    targeting:{meleeReach:1.5},targets:[{tokenId:b.id}]},{ruleset,mapPackage:map}),{code:'target_out_of_range'});
+  assert.deepEqual(json(state),before);
+});
+test('A01 preview uses remaining speed and checks the intervening fog cells',()=>{
+  assert.equal(remainingSpeed({speedMeters:9,speedUnits:.5,spentMeters:6,budgetMeters:18}),4.5);
+  assert.equal(remainingSpeed({speedMeters:9,spentMeters:6,budgetMeters:7}),1);
+  assert.equal(knownRoute([at(2),at(14)],5,x=>x!==1),false);
+  assert.equal(knownRoute([at(2),at(14)],5,()=>true),true);
+});
+
+test('free action checks the live owner, identity, pose, map and payload on retry and approval',()=>{
+  const door={id:'door',category:'door',floorId:'one',layer:'L4',mode:'object',center:[5,10],
+    interaction:{kind:'door'},geometry:{type:'polygon',points:box(4.8,9,5.2,11)},
+    capabilities:{openable:true,destructible:true}};
+  const {state,context,map}=host([at(4),at(7)],{features:[door]});
+  const request={sceneId:'home',worldId:'world',tokenId:'pawn-0',requestId:'door1',action:'request',
+    target:{featureId:'door'},text:'拆门'};
+  let control=true;
+  const run=(s,role,p)=>applyWorldOperations(s,[{type:'scene.freeAction',payload:{...request,...p}}],
+    {...context,source:{role,userId:role==='player'?'p':'gm'},canConsent:(u,t)=>control&&u==='p'&&t==='pawn-0'}).state;
+  const pending=run(state,'player',{});
+  assert.throws(()=>run(pending,'player',{text:'别的事'}));
+  assert.throws(()=>run(pending,'player',{target:{x:1,y:1}}));
+  const approve=s=>run(s,'gm',{action:'remove'});
+  control=false;
+  assert.throws(()=>approve(pending));
+  control=true;
+  for(const change of [s=>token(s).x=21,s=>token(s).actorId='actor-1',s=>token(s).floorId='two',
+    s=>scene(s).sceneEvents.push({type:'damage',id:'before',objectIds:['door'],clipHits:[]})]){
+    const stale=json(pending);change(stale);assert.throws(()=>approve(stale));
+  }
+  map.version='2';assert.throws(()=>approve(pending));map.version='1';
+  door.hidden=true;assert.throws(()=>approve(pending));door.hidden=false;
+  const asked=run(pending,'gm',{action:'question',text:'要拆哪侧？'});
+  const withdrawn=run(asked,'player',{action:'withdraw'});
+  assert.throws(()=>approve(withdrawn));
+  assert.deepEqual(scene(withdrawn),scene(state));
+  const done=approve(asked);
+  assert.throws(()=>run(done,'player',{action:'withdraw'}));
+  assert.equal(scene(approve(done)).sceneEvents.length,1);
+  assert.deepEqual(scene(run(done,'gm',{action:'undo'})).tokens,scene(state).tokens);
+});
+
+import {minimalRuleset} from '../src/rulesets/minimal/index.js';
+import {freeAction} from '../src/interaction/free-action.js';
+
+test('free text with no dedicated card: check, partial consent and rejection never infer payment or ignition',()=>{
+  const token={id:'pc',actorId:'a',placement:'map',x:2,y:2,floorId:'one'};
+  const scene={id:'here',tokens:[token],sceneEvents:[],fields:[]};
+  const map={id:'plain',version:'1',width:20,height:20,features:[{id:'table',category:'prop',floorId:'one'}]};
+  const world={id:'world',actors:[{id:'a',system:{counter:4}}],scenes:[scene],ruleset:{id:minimalRuleset.id,version:minimalRuleset.version}};
+  const state={preferences:{worldV2:world}};
+  const before=json([scene,world.actors]);
+  const targets=[{featureId:'table'},{x:1,y:2},{points:[{x:0,y:0},{x:2,y:1},{x:3,y:4}]}];
+  for(const [i,target] of targets.entries()){
+    const run=(action,role='gm')=>freeAction(state,scene,map,{sceneId:scene.id,worldId:world.id,tokenId:'pc',
+      action,target,requestId:'oil-'+i,text:'只洒油'},{ruleset:minimalRuleset,source:{role,userId:role},canConsent:()=>true},
+      ()=>assert.fail('unexpected mutation'));
+    run('request','player');run('check');run(['approve','partial','reject'][i]);
+  }
+  assert.deepEqual([scene,world.actors],before);
+  assert.deepEqual(state.preferences.chatSystem.messages.map(m=>m.data.status),['approve','partial','reject']);
+});
+
+test('field bitmap stays world anchored, clips at the camera edge and never reuses an observer mask',t=>{
+  const old=globalThis.Path2D;
+  globalThis.Path2D=class {moveTo(){} lineTo(){} closePath(){}};
+  t.after(()=>{if(old)globalThis.Path2D=old;else delete globalThis.Path2D});
+  let job,offset=0,layer;
+  const events={};
+  const win={requestAnimationFrame(fn){job=fn;return 1},clearTimeout(){},cancelAnimationFrame(){}};
+  const ctx=new Proxy({getImageData:()=>({data:new Uint8Array([0,0,0,255])})},{get:(o,k)=>o[k]||(()=>{})});
+  const doc={defaultView:win,documentElement:{dataset:{}},addEventListener(){},removeEventListener(){},
+    createElement:()=>({style:{},setAttribute(){},getContext:()=>ctx,remove(){this.parentNode=null;}})};
+  const map={on(k,fn){events[k]=fn},off(){},getContainer:()=>({ownerDocument:doc}),getZoomScale:()=>1,getZoom:()=>0,
+    latLngToLayerPoint:()=>({x:0,y:0}),containerPointToLayerPoint:()=>({x:offset,y:0}),
+    getSize:()=>({x:100,y:80}),getPane:()=>({append(el){layer=el;el.parentNode=this;}})};
+  const f=createFieldLayer(map,{height:100,width:100});
+  const list=[{id:'test',kind:'fire',floorId:'one',opacity:1,rings:[[[20,20],[35,20],[35,30],[20,30]]]}];
+  const view={activeFloorId:'one',roofMode:'reveal-interior'};
+  const flush=()=>{const fn=job;job=null;fn()};
+  const pan=x=>{offset=x;events['move resize']()};
+  f.update(list,{},view,false);flush();
+  assert.deepEqual([layer.width,layer.height,layer.style.left,layer.style.top],[15,10,'20px','20px']);
+  pan(10);
+  assert.equal(job,null);
+  assert.equal(f.diagnostics().frames,1);
+  pan(25);flush();
+  assert.deepEqual([layer.width,layer.style.left],[10,'25px']);
+  pan(40);flush();
+  assert.equal(f.diagnostics().visible,0);
+  pan(0);flush();
+  assert.equal(f.diagnostics().visible,1);
+  f.update(list,{},view,true);flush();
+  assert.equal(f.diagnostics().visible,0);
+  f.visibility(()=>{});flush();
+  assert.deepEqual([layer.width,layer.height,layer.style.left],[100,80,'0px']);
+  pan(1);
+  assert.equal(layer.parentNode,null);
+  f.dispose();
 });

@@ -1,3 +1,4 @@
+import {resolveAppearance} from '../../src/map-editor/material-versions.js';
 import {basename} from 'node:path';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {mapFileHash} from '../../src/packages/map-archive.js';
@@ -119,7 +120,7 @@ export function projectFromScene(spec,s,index,original) {
 // path can select a field to write. Reject partial edits before any output.
 export function applyScene(base,input,{preview=false}={}){
   validateProject(input);
-  const {objects,version,images,...header}=input;
+  const {objects,version,images,...header}=resolveAppearance(input);
   const {objects:refs,version:old,images:originalImages,...expected}=base.project;
   if(!equal(header,expected)||objects.length!==refs.length)throw Error('工程来源、素材、图层或对象数量不符，不能合并。');
   // Trial requests intentionally send only image headers. Reuse the
@@ -196,6 +197,6 @@ export function applyScene(base,input,{preview=false}={}){
   if(targets.size)throw Error('缺少原件绑定。');
   if(stateChanges.length)source.initialLightStates=Object.fromEntries(stateChanges.map(c=>[c.id,c.state]));
   source.version=version;
-  if(version!==old&&base.spec.fingerprint===sceneParent(source.id))source.appearanceSource=base.spec.fingerprint;
+  if(version!==old&&!base.spec.studio&&base.spec.fingerprint===sceneParent(source.id))source.appearanceSource=base.spec.fingerprint;
   return {source,files,changes:moves.map(({target,...m})=>m).concat(stateChanges)};
 }

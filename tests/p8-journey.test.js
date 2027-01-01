@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { bindMovementId } from '../src/movement/operation-id.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
@@ -120,7 +121,7 @@ for(const consequence of ['gm','slip']){
       assert.deepEqual(active(after),active(before));
       assert.deepEqual(worldOf(after).actors,worldOf(before).actors);
     };
-    const operationId=randomUUID();
+    const operationId=bindMovementId(initial.revision,randomUUID());
     const walk=route(4,14);
     const first=await execute(walk,{operationId});
     const stop=await h.snapshot();
@@ -169,7 +170,7 @@ for(const consequence of ['gm','slip']){
       const rest=await h.preview({tokenId:id,...endpoint});
       assert.equal(rest.reachable,true);
       assert.equal(rest.costMeters,8.3);
-      const finish=route(halt,14),finishId=randomUUID();
+      const finish=route(halt,14),finishId=bindMovementId((await h.snapshot()).revision,randomUUID());
       const arrival=await execute(finish,{operationId:finishId});
       closeTo(arrival.results[0].motion[0].costMeters+first.results[0].motion[0].costMeters,14);
       const after=await h.snapshot();
@@ -316,4 +317,24 @@ test('P8 A27: shared/independent fire hits, temp HP, immunity, lethal damage and
   const unscorched=await undo();
   assert.deepEqual(worldOf(unscorched).actors,worldOf(immune).actors);
   assert.deepEqual(active(unscorched).tokens,active(immune).tokens);
+});
+
+test('B25 common party stop on second member pending field before later fire',async t=>{
+ const a=provision(createDefaultActor({id:'scout',type:'pc',name:'Scout',ruleset}));
+ const b=provision(createDefaultActor({id:'guard',type:'pc',name:'Guard',ruleset}));
+ const h=await setup(t,a,[['lead',4,10],['tail',4,15,true,'guard']],[b]);
+ await h.edit(band({kind:'oil',consequence:'gm'},7.35,10.5,14,16));
+ await h.edit(band({...fire,frequency:'round'},12,13));
+ const cmd=op('token.movePath',{sceneId:h.sceneId,tokenId:'lead',tokenIds:['lead','tail'],
+   waypoints:[{x:14,y:10}],expectedOrigins:{lead:{x:4,y:10},tail:{x:4,y:15}}});
+ const baseRevision=(await h.snapshot()).revision,operationId=bindMovementId(baseRevision,randomUUID());
+ const first=await h.submit([cmd],{operationId,baseRevision});
+ const s=await h.snapshot();
+ console.log(JSON.stringify({result:first.results,tasks:active(s).fieldTasks?.map(t=>t.tokenId)}));
+ for(const id of ['lead','tail']){closeTo(token(s,id).x,7.35);closeTo(token(s,id).movement.spentMeters,3.35)}
+ assert.equal(token(s,'tail').y-token(s,'lead').y,5);
+ assert.equal(active(s).fieldJournal.log.at(-1).hits.length,1);
+ assert.equal(active(s).fieldTasks[0].tokenId,'tail');
+ await h.submit([cmd],{operationId,baseRevision});
+ assert.deepEqual(active(await h.snapshot()),active(s));
 });

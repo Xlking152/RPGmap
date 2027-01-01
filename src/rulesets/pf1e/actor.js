@@ -692,7 +692,10 @@ export function createDefaultPf1eActor(context = {}) {
   const size = PF1E_SIZES[String(context.size)] ? String(context.size) : 'medium';
   const avatar = typeof context.img === 'string' ? context.img : null;
   const color = cleanText(context.color, '#2b6cb0');
-  const diameterMeters = Math.max(0.5, finite(context.diameterMeters, PF1E_SIZES[size].diameterMeters));
+  const freshMedium = context.fromImport !== true && size === 'medium'
+    && context.diameterMeters == null && context.system?.tokenAppearance?.diameterMeters == null;
+  const diameterMeters = freshMedium ? 1.5 : Math.max(0.5, finite(
+    context.diameterMeters ?? context.system?.tokenAppearance?.diameterMeters, PF1E_SIZES[size].diameterMeters));
   const system = normalizePf1eSystem({
     identity: { size },
     tokenAppearance: { color, diameterMeters },
@@ -705,6 +708,7 @@ export function createDefaultPf1eActor(context = {}) {
       texture: { src: avatar },
       color,
       diameterMeters,
+      ...(freshMedium && {sizeProfileVersion:2}),
       showName: true,
     },
     system,
@@ -714,7 +718,7 @@ export function createDefaultPf1eActor(context = {}) {
 export function createPf1eActorFromImport(imported = {}, context = {}) {
   const src = plainObject(imported);
   return createDefaultPf1eActor({
-    ...context,
+    ...context, fromImport:true,
     name: cleanText(context.name, cleanText(src.name || src.identity?.name, '新角色')),
     img: src.img ?? src.avatarDataUrl ?? context.img ?? null,
     color: src.color ?? src.tokenAppearance?.color ?? context.color,

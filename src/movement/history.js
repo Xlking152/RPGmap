@@ -3,7 +3,15 @@ import { movementTurnKey } from './model.js';
 const key = (role, userId, sessionId) => JSON.stringify([role, userId || null, sessionId || userId || null]);
 const turn = state => movementTurnKey(state.preferences.combatSystem?.combat);
 const stamp = token => JSON.stringify([token.actorId, token.floorId, token.placement, token.x, token.y,
-  token.elevationMeters ?? 0, token.movement, token.diameterMeters, token.locked === true]);
+  token.elevationMeters ?? 0, token.movement, token.diameterMeters, token.sizeProfileVersion, token.locked === true]);
+
+// Stacking is legal. Only a newly occupied return point invalidates an undo.
+function otherOccupants(scene, point, party) {
+  return scene.tokens.filter(t => !party.includes(t.id) && t.placement === 'map'
+    && (t.floorId ?? null) === (point.floorId ?? null)
+    && (t.elevationMeters ?? 0) === (point.elevationMeters ?? 0)
+    && Math.hypot(t.x-point.x,t.y-point.y) <= 1e-6).map(t => t.id);
+}
 
 // Receipts belong to the authority, never to replicated Token documents. Keep
 // only the last committed route per session and drop it on a later relevant edit.
@@ -12,6 +20,12 @@ export function createMovementHistory() {
   let sequence = 0;
   return {
     clear() { records.clear(); },
+    exportReceipt(source,sessionId) {
+      return structuredClone(records.get(key(source.role,source.userId,sessionId)));
+    },
+    restoreReceipt(source,sessionId,record) {
+      if(record)records.set(key(source.role,source.userId,sessionId),structuredClone(record));
+    },
     nextId() { return globalThis.crypto?.randomUUID?.() || `move-${Date.now()}-${++sequence}`; },
     latest(role, userId, sessionId) {
       const record = records.get(key(role, userId, sessionId));
@@ -19,7 +33,8 @@ export function createMovementHistory() {
     },
     commit(before, applied, source, sessionId) {
       const operations = applied.operations;
-      if (operations.every(op => op.type === 'scene.fog.explore' || op.type === 'chat.append')) return;
+      if (operations.every(op => op.type === 'scene.fog.explore' || op.type === 'chat.append' ||
+          (op.type==='scene.settings.patch' && Object.keys(op.payload?.patch||{}).every(k=>k==='gridVisible')))) return;
       if (operations.length !== 1 || !['token.movePath', 'token.undoMove'].includes(operations[0].type)) {
         records.clear();
         return;
@@ -38,7 +53,7 @@ export function createMovementHistory() {
       const members = result.motion.map(motion => {
         const token = scene.tokens.find(item => item.id === motion.tokenId);
         return {
-          id: motion.tokenId, previous: structuredClone(token.movement),
+          id: motion.tokenId, stack: otherOccupants(scene, token, tokenIds), previous: structuredClone(token.movement),
           stamp: stamp(after.tokens.find(item => item.id === motion.tokenId)),
           waypoints: structuredClone([motion.from, ...motion.waypoints.slice(0, -1)].reverse()),
           movementMode: motion.movementMode,
@@ -58,6 +73,9 @@ export function createMovementHistory() {
       for (const member of receipt.members) {
         const current = scene.tokens.find(token => token.id === member.id);
         if (!current || current.locked || stamp(current) !== member.stamp) return null;
+        const origin = member.waypoints.at(-1);
+        if (!origin || otherOccupants(scene, {floorId:current.floorId, ...origin}, receipt.address.tokenIds)
+            .some(id => !member.stack?.includes(id))) return null;
       }
       return structuredClone(receipt.members);
     },

@@ -356,10 +356,26 @@ test('on a diagonal wall the landing and drawing use the same axes, with no side
   const { cx, cy, width, depth, dx, dy } = openingFrame(geometry.points, interaction.widthEdgeFirst);
   assert.ok(Math.abs(width - win.width) < 1e-5);
   assert.ok(Math.abs(depth - (wall.thickness + 0.08)) < 1e-5);
-  const result = traverse(map, win.id, cx + dy, cy - dx, false);
-  assert.equal(result.code, 'ok');
-  assert.ok(result.to.x < cx && result.to.y > cy);
-  assert.ok(Math.abs((result.to.x - cx) * dx + (result.to.y - cy) * dy) < 0.001);
+  const cross = m => traverse(m, win.id, cx + dy, cy - dx, false);
+  const checkAxis = result => {
+    assert.equal(result.code, 'ok');
+    assert.ok(result.to.x < cx && result.to.y > cy);
+    assert.ok(Math.abs((result.to.x - cx) * dx + (result.to.y - cy) * dy) < 0.001);
+  };
+  // The crossing is axial. Only the final walk from the clear sill
+  // to the adjacent legal grid centre may have a lateral component.
+  assert.equal(map.gridSnap, 'cell');
+  const snapped = cross(map);
+  assert.equal(snapped.code, 'ok');
+  assert.deepEqual([snapped.to.x,snapped.to.y],[6.75,14.25]);
+  checkAxis(cross({ ...map, gridSnap: 'none' }));
+  const landing = [cx - dy, cy + dx];
+  project.grid.origin = landing.map(n => n % project.grid.meters - project.grid.meters / 2);
+  const aligned = await compile(project);
+  assert.equal(aligned.gridSnap, 'cell');
+  const result = cross(aligned);
+  checkAxis(result);
+  assert.ok(Math.hypot(result.to.x - landing[0], result.to.y - landing[1]) < 1e-5);
 });
 
 test('a second wall between the actor and a nearby window prevents a remote action through it', async () => {

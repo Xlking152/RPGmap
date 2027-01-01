@@ -207,3 +207,30 @@ test('P7 legacy region: two entrance keys never share a room, a remaining PC, GM
   assert.equal(exit({sceneEvents:[{type:'damage',id:'hit',objectIds:['house-north-wall']}]}).reason,'dirty');
   assert.deepEqual(await inventory(),before);
 });
+
+for(const houses of [2,4,20,100])test('A01 Lanzhou street / '+houses,async()=>{
+  const {project}=await lanzhouExample({houses,courtyard:true});
+  const archive=inspectMapArchive(await buildProjectArchive(project));
+  const town=prepareMapPackage({...archive.data,svg:archive.svg});
+  const walk=walkingTest(town),s={...fresh(),tokens:[],lights:town.lights};
+  const gates=town.features.filter(f=>f.category==='door'&&!['east-side','alcove-gate'].includes(f.id));
+  assert.equal(gates.length,houses);
+  const go=(a,b,scene=s)=>walk(scene,token(a),b).valid;
+  for(const door of gates){
+    const [x,y]=door.center,outside=[x,y+1.75],inside=[x,y-1.25];
+    assert.equal(go(outside,inside),false,door.id);
+    assert.ok(validateDoorInteraction({scene:s,mapPackage:town,feature:door,token:token(outside),
+      action:'open',source:{role:'player'}}).valid,door.id);
+    s.featureStates[door.id]={open:true};
+    assert.ok(go(outside,inside)&&go(inside,outside),door.id);
+  }
+  assert.equal(Object.keys(s.featureStates).length,houses);
+  const alley=[34.5,10.3],hall=[31.5,10.3],room=[30,7.3],threshold=[30,10.3];
+  assert.ok(!go(alley,hall)&&!go(threshold,room));
+  s.featureStates['east-side']={open:true};
+  assert.ok(go(alley,hall)&&go(hall,[27,13.3])&&!go(threshold,room));
+  s.featureStates['alcove-gate']={open:true};
+  assert.ok(go(threshold,room)&&go(hall,alley));
+  const returned=copy(s);
+  assert.ok(go([27,16.3],[27,13.3],returned)&&go(threshold,room,returned));
+});

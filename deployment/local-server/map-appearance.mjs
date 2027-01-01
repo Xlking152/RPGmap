@@ -25,7 +25,10 @@ const cache = new WeakMap();
 // Only SVG image references in the verified presentation use a versioned
 // texture. The unqualified package URL continues to return the original.
 async function finishView(map,svg,catalogue,read) {
-  const pack=finish.packages.find(p=>sameSceneSource(map,p));
+  return paintSurfaces(map,svg,catalogue,read,finish.packages.find(p=>sameSceneSource(map,p)));
+}
+
+export async function paintSurfaces(map,svg,catalogue,read,pack,rows=finish.art) {
   if (!pack || finish.policy!=='appearance-only') return {svg};
   const files=new Map(),urls=new Map();
   const material=async id=>{
@@ -33,7 +36,7 @@ async function finishView(map,svg,catalogue,read) {
     const [entry,extra]=catalogue.filter(e=>e.id===id);
     return row && entry && !extra ? read(entry,row.size).catch(()=>null) : null;
   };
-  for(const row of finish.art){
+  for(const row of rows){
     if (!pack.ids.includes(row.id) || !row.original ||
         !map.manifest.files.some(f=>f.path===row.archivePath && f.sha256===row.sha256)) continue;
 

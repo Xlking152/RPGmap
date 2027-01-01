@@ -60,6 +60,7 @@ const INTENT_TO_OPERATION = new Map([
   ['scene.maneuver', 'scene.maneuver'],
   ['scene.weapon', 'scene.weapon'],
   ['scene.ability', 'scene.ability'],
+  ['scene.freeAction', 'scene.freeAction'],
   ['scene.groupCheck', 'scene.groupCheck'],
   ['scene.spell.undo', 'scene.spell.undo'],
   ['scene.area.undo', 'scene.area.undo'],

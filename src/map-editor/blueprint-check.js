@@ -1,6 +1,6 @@
 import { isDeepStrictEqual as equal } from 'node:util';
 import { boundsOverlap, intersectionArea, pointInPolygon, polygonBounds } from '../engine/geometry.js';
-import { alongWall, distance, doorOffset, round } from './project.js';
+import { sizeOf, alongWall, distance, doorOffset, round } from './project.js';
 import { levelOf, levels, STREET } from './storeys.js';
 import { flights } from './flights.js';
 import { floorSource } from './floor-source.js';
@@ -19,7 +19,8 @@ export function capacity(p) {
   const floors=levels(p),lights=new Map();
   // A long luminous region may emit several rule lights. Count the same
   // anchors the archive will use, independent of decorative animation.
-  const source={gridCols:p.grid.cols,gridRows:p.grid.rows,gridSizeMeters:p.grid.meters};
+  const [w,h]=sizeOf(p.grid);
+  const source={gridCols:w/p.grid.meters,gridRows:h/p.grid.meters,gridSizeMeters:p.grid.meters};
   const occupied=new Set(p.objects.filter(o=>o.terrain==='slab').map(levelOf));
   let supports;
   for (const o of p.objects) {

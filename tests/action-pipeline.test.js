@@ -147,6 +147,11 @@ test('4-stage pipeline: attack hit + critical threat confirmation multiplies dam
   };
 
   // RNG 顺序：攻击骰 19（威胁！），确认骰 12（12+5=17 >= AC 14 确认重击！），伤害骰 6（6+3=9，×2=18）
+  // The old fixture accidentally authorized a 5 m melee attack without reach.
+  assert.throws(()=>executeActionPipeline({action,casterToken:scene.tokens[0],casterActor:actorsById.get('actor-hero'),
+    explicitTargetIds:['tok-enemy'],scene,actorsById,mapPackage,ruleset:infiniteHorrorRuleset,
+    origin:scene.tokens[1],rng:()=>assert.fail('out-of-range roll')}),{code:'target_out_of_range'});
+  scene.tokens[1].x=7;
   const critRun = executeActionPipeline({
     action,
     casterToken: scene.tokens[0],

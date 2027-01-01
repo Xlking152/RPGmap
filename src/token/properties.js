@@ -61,7 +61,7 @@ export async function setTokenHidden(api, value, hidden, options = {}) {
 export async function setTokenDiameterMeters(api, value, diameterMeters, options = {}) {
   const { token } = requireToken(api, value);
   return update(api, value, {
-    diameterMeters: normalizeTokenDiameterMeters(diameterMeters, token.diameterMeters),
+    diameterMeters: normalizeTokenDiameterMeters(diameterMeters, token.diameterMeters),...(Number(diameterMeters)===1.5 && {sizeProfileVersion:2}),
   }, options);
 }
 

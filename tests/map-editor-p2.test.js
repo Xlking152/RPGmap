@@ -406,3 +406,40 @@ test('P2 image history counts shared resources once, keeps the previous large ed
   history.undo();
   assert.equal(history.dirty,false);
 });
+
+import {editorCanvas} from '../src/map-editor/canvas.js';
+
+test('empty window click warns without writing, short wall copy rotates, splits, joins, reloads and deletes independently',async t=>{
+  const oldDocument=globalThis.document,oldPoint=globalThis.DOMPoint;
+  t.after(()=>{globalThis.document=oldDocument;globalThis.DOMPoint=oldPoint});
+  const handlers={};
+  globalThis.document={createElementNS:()=>({setAttribute(){},append(){},replaceChildren(){},focus(){},
+    getScreenCTM:()=>({inverse:()=>({})}),addEventListener:(type,fn)=>{handlers[type]=fn}})};
+  globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y}matrixTransform(){return this}};
+  const short={...wall,start:[3,6],end:[9,6]};
+  const history=editHistory({...newProject(),objects:[short]});
+  let warning='',tool='window';
+  editorCanvas({read:()=>({project:history.project,stage:'edit',tool,openingWidth:1.5}),
+    status:text=>{warning=text},edit:fn=>fn(history),
+    add:(h,item)=>h.apply({objects:[...h.project.objects,item]})});
+  handlers.pointerdown({clientX:20,clientY:14,isPrimary:true,button:0,altKey:true});
+  assert.match(warning,/墙/);assert.equal(history.project.objects.length,1);
+  tool='door';
+  handlers.pointerdown({clientX:5,clientY:6,isPrimary:true,button:0,altKey:true});
+  const leaf=history.project.objects[1];
+  assert.equal(leaf.wallId,wall.id);assert.equal(leaf.offset,2);
+  const copy=transformObjects(history.project,new Set([wall.id]),'copy',[9,3]);
+  history.apply({objects:copy.objects});
+  for(const action of ['rotate','move'])history.apply(transformObjects(history.project,copy.ids,action,[1,1]));
+  const [, ,w,d]=history.project.objects;
+  assert.equal(w.start[0],w.end[0]);assert.equal(d.wallId,w.id);
+  assert.throws(()=>history.apply(splitWall(history.project,w,2)),/墙端/);
+  history.apply(splitWall(history.project,w,4));
+  history.apply(joinWalls(history.project,new Set([w.id,history.project.objects[3].id])));
+  const bytes=await buildProjectArchive(validateProject(JSON.parse(JSON.stringify(history.project))));
+  const {data}=inspectMapArchive(bytes);
+  for(const item of [leaf,d])assert.equal(data.features.find(f=>f.id===item.id).interaction.hostFeatureId,item.wallId);
+  history.apply(transformObjects(history.project,new Set([w.id]),'delete'));
+  assert.deepEqual(history.project.objects.map(o=>o.id),['west',leaf.id]);
+  history.undo();assert.equal(history.project.objects.at(-1).wallId,w.id);
+});

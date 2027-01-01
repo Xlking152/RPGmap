@@ -189,7 +189,7 @@ export function blueprintPanel(ui,fetchImpl) {
   }
   function libraryPanel(rows) {
     if(s.temp) {
-      rows.push(note('复制当前选区 · '+(s.linked?'关联蓝图':'独立副本')),action('返回框选',()=>mode('sample')));
+      rows.push(note(Number(s.temp.width.toFixed(3))+' × '+Number(s.temp.height.toFixed(3))+' 米'),note('复制当前选区 · '+(s.linked?'关联蓝图':'独立副本')),action('返回框选',()=>mode('sample')));
       return s.temp;
     }
     rows.push(input('搜索名称、标签或编号','query',refresh));
@@ -198,7 +198,7 @@ export function blueprintPanel(ui,fetchImpl) {
     if(!list.some(b=>key(b)===s.blueprint)) pick(list[0]);
     const b=selectedBlueprint();
     rows.push(select('蓝图版本',labels(list,key,title),'blueprint',()=>{pick(selectedBlueprint());refresh();}),
-      note(b.width+' × '+b.height+' 米 · '+b.floors.length+' 层 · '+b.objects.length+' 件 · '+b.dependencies.length+' 张图'),
+      note(Number(b.width.toFixed(3))+' × '+Number(b.height.toFixed(3))+' 米 · '+b.floors.length+' 层 · '+b.objects.length+' 件 · '+b.dependencies.length+' 张图'),
       fold('蓝图详情',note(b.id+' · 每格 '+b.meters+' 米'),note(b.tags.join(' · ')),
         ...b.connectors.map(c=>note(c.kind+' · '+c.at.join(', ')+' m'+(c.width?' · 宽 '+c.width+' 米':''))),
         action('导出蓝图',()=>plan({action:'export',...source(b)})),

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { prepareRuleset } from '../src/ruleset/contract.js';
 import { createMovementAuthority } from '../src/movement/authority.js';
 import { createMovementHistory } from '../src/movement/history.js';
-import { movementRouteBands } from '../src/movement/distance.js';
+import { movementRouteBands, explorationPrefix } from '../src/movement/distance.js';
 import { worldOperationsToDocumentWrites, documentWritesToWorldOperations } from '../src/documents/protocol.js';
 import { applyWorldOperations, markMovementAdjudicationRequired } from '../src/world/operations.js';
 
@@ -102,6 +102,8 @@ function moveHistoryFixture() {
   const path = { type: 'token.movePath', payload: { sceneId: scene.id, tokenId: token.id, tokenIds: ['token-a', 'token-b'],
     expectedOrigins: { 'token-a': { x: 10, y: 50 }, 'token-b': { x: 10, y: 55 } },
     waypoints: [{ x: 15, y: 50 }, { x: 15, y: 55 }] } };
+  assert.throws(()=>applyWorldOperations(state,[path],context),{code:'combat_turn_locked'});
+  state.preferences.combatSystem.combat.state='inactive';
   const moved = applyWorldOperations(state, [path], context);
   const undo = { type: 'token.undoMove', payload: { sceneId: scene.id, tokenId: token.id, moveId: moved.results[0].moveId } };
   return { state, context, moved, undo, path, commit: () => movementHistory.commit(state, moved, context.source, context.sessionId) };
@@ -114,7 +116,7 @@ test('group undo uses a private committed receipt, restores prior spend and roun
   assert.throws(() => applyWorldOperations(moved.state, [undo], context), { code: 'movement_undo_stale' });
   commit();
   assert.equal(JSON.stringify(moved.state).includes(undo.payload.moveId), false);
-  assert.equal(moved.state.preferences.worldV2.scenes[0].tokens[1].movement.spentMeters, 14);
+  assert.equal(moved.state.preferences.worldV2.scenes[0].tokens[1].movement.spentMeters, 10);
   const restored = applyWorldOperations(moved.state, [undo], context);
   assert.deepEqual(restored.state.preferences.worldV2.scenes[0].tokens.map(t => [t.x, t.y, t.movement.spentMeters]),
     [[10, 50, 4], [10, 55, 4]]);
@@ -128,6 +130,7 @@ test('changing session, turn, group member position or standability rejects undo
   const run = (state, options = {}) => applyWorldOperations(state, [undo], { ...context, ...options });
   assert.throws(() => run(moved.state, { sessionId: 'other' }), { code: 'movement_undo_stale' });
   const later = structuredClone(moved.state);
+  later.preferences.combatSystem.combat.state='active';
   later.preferences.combatSystem.combat.round++;
   assert.throws(() => run(later), { code: 'movement_undo_stale' });
   const changed = structuredClone(moved.state);
@@ -188,7 +191,7 @@ test('3D interpolation blocks the exact obstacle top and permits a path above it
 test('movement budget and canonical position are committed atomically', () => {
   const value = fixture({ budget: 90 });
   const sourceMap = map();
-  const movementRuleset = ruleset({ waterWalk: true });
+  const movementRuleset = {...ruleset({ waterWalk: true,speedMeters:50 }),combat:{actionBudget:{stepMeters:1.5}}};
   const validate = createMovementAuthority(() => sourceMap);
   const result = applyWorldOperations(value.state, [{
     type: 'token.movePath', payload: {
@@ -268,4 +271,51 @@ test('shared Actor resolution preserves per-Token flight rules and independent A
   assert.equal(markMovementAdjudicationRequired(value.state, policy), true);
   assert.deepEqual(value.state.preferences.worldV2.scenes[0].tokens.map(token => token.movement.adjudicationRequired), [false, true, false]);
   assert.deepEqual(value.scene.tokens.map(token => token.movement.adjudicationRequired), [false, false, false]);
+});
+
+for(const conflict of [false,true])test('B25 independent other scene and third token undo conflict='+conflict,()=>{
+  const {context,moved,undo,commit}=moveHistoryFixture();
+  commit();
+  const latest=structuredClone(moved.state);
+  const world=latest.preferences.worldV2,scene=world.scenes[0];
+  const remote={...structuredClone(scene),id:'other-scene'};
+  remote.tokens[0].x=33;
+  world.scenes.push(remote);
+  const third={...structuredClone(scene.tokens[1]),id:'token-c',x:conflict?10:26,y:55};
+  scene.tokens.push(third);
+  const previous=structuredClone(latest);
+  const reverse=()=>applyWorldOperations(latest,[undo],context);
+  if(conflict)assert.throws(reverse,{code:'movement_undo_stale'});
+  else {
+    const result=reverse().state.preferences.worldV2;
+    assert.deepEqual(result.scenes[1],remote);
+    assert.deepEqual(result.scenes[0].tokens[2],third);
+    assert.deepEqual(result.scenes[0].tokens.slice(0,2).map(t=>[t.x,t.y]),[[10,50],[10,55]]);
+  }
+  assert.deepEqual(latest,previous);
+});
+
+test('exploration prefix never adds distance at an exact five metre budget',()=>{
+  const input=[{x:22,y:8}];
+  const step=explorationPrefix({x:10,y:8},input,[{dx:0,dy:0}],5,()=>false);
+  assert.deepEqual(step,{unknown:true,waypoints:[{x:15,y:8}]});
+  assert.equal(input[0].x,22);
+});
+test('exploration prefix preserves bends and stops the group at the first unseen member',()=>{
+  const origin={x:1,y:1},party=[{dx:0,dy:0},{dx:0,dy:5}];
+  const input=[{x:7,y:1},{x:7,y:2},{x:39,y:2},{x:40,y:3}];
+  const known=(x,y)=>y===0 || x<3 || x>=5;
+  const limited=explorationPrefix(origin,input,party,5,known);
+  assert(limited.unknown);
+  assert.equal(limited.waypoints.length,3);
+  assert.deepEqual(limited.waypoints.slice(0,2),input.slice(0,2));
+  assert(Math.abs(limited.waypoints[2].x-20)<1e-6);
+  assert.deepEqual(explorationPrefix(origin,input,[party[0]],5,known),{unknown:false,waypoints:input});
+});
+test('exploration prefix measures map units, preserves a short request and refuses unbounded input',()=>{
+  const start={x:1,y:1}, party=[{dx:0,dy:0}];
+  const probe=x=>explorationPrefix(start,[{x,y:1}],party,2.5,()=>false);
+  assert.deepEqual(probe(2).waypoints,[{x:2,y:1}]);
+  assert(Math.abs(probe(11).waypoints[0].x-3.5)<1e-6);
+  assert.equal(probe(1e30),null);
 });

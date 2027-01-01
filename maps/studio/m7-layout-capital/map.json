@@ -1,0 +1,1477 @@
+{
+  "type": "city",
+  "schema": 1,
+  "id": "m7-layout-capital",
+  "version": "0.2.0",
+  "fingerprint": "82e3cd7c5ae1d49bbe5d11d761d4d5b3e76a4609239121151a597b66e412d175",
+  "plans": [
+    "south-market",
+    "residential",
+    "ward-3",
+    "ward-4",
+    "ward-5",
+    "ward-6"
+  ],
+  "lanes": [
+    {
+      "id": "lane-south-market-house-1-gate",
+      "points": [
+        [
+          3172,
+          2830.9
+        ],
+        [
+          3172,
+          2832.655
+        ],
+        [
+          3173,
+          2834
+        ]
+      ]
+    },
+    {
+      "id": "lane-south-market-house-2-gate",
+      "points": [
+        [
+          3188,
+          2830.9
+        ],
+        [
+          3188,
+          2832.655
+        ],
+        [
+          3188,
+          2834
+        ]
+      ]
+    },
+    {
+      "id": "lane-south-west",
+      "points": [
+        [
+          3165.1,
+          2823.75
+        ],
+        [
+          3163.345,
+          2823.75
+        ],
+        [
+          3164,
+          2834
+        ]
+      ]
+    },
+    {
+      "id": "lane-tea-gate",
+      "points": [
+        [
+          3153.5,
+          2830.9
+        ],
+        [
+          3153.5,
+          2832.655
+        ],
+        [
+          3152,
+          2834
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-16-gate",
+      "points": [
+        [
+          3320.821121,
+          2775.842582
+        ],
+        [
+          3321.06537,
+          2777.5805
+        ],
+        [
+          3197,
+          2834
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-15-gate",
+      "points": [
+        [
+          3839.178878,
+          2775.842581
+        ],
+        [
+          3838.93463,
+          2777.5805
+        ],
+        [
+          3850.93463,
+          2777.5805
+        ],
+        [
+          3856.1584,
+          2654.1056
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-14-gate",
+      "points": [
+        [
+          3618.308781,
+          2727.891915
+        ],
+        [
+          3618.40063,
+          2729.64451
+        ],
+        [
+          3836.49994,
+          2649.73617
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-13-gate",
+      "points": [
+        [
+          3399.024525,
+          2645.810365
+        ],
+        [
+          3399.32928,
+          2647.5387
+        ],
+        [
+          3535.32089,
+          2579.91807
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-12-gate",
+      "points": [
+        [
+          3901.975476,
+          2600.810365
+        ],
+        [
+          3901.67072,
+          2602.5387
+        ],
+        [
+          3896.2845,
+          2662.82068
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-11-gate",
+      "points": [
+        [
+          3699.691218,
+          2533.891915
+        ],
+        [
+          3699.59937,
+          2535.64451
+        ],
+        [
+          3687.87437,
+          2615.22986
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-10-gate",
+      "points": [
+        [
+          3498.821121,
+          2473.842582
+        ],
+        [
+          3499.06537,
+          2475.5805
+        ],
+        [
+          3486.94584,
+          2569.64042
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-09-gate",
+      "points": [
+        [
+          3900.773321,
+          2401.771071
+        ],
+        [
+          3900.40844,
+          2403.48772
+        ],
+        [
+          3836.49994,
+          2649.73617
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-08-gate",
+      "points": [
+        [
+          3739.178878,
+          2363.842581
+        ],
+        [
+          3738.93463,
+          2365.5805
+        ],
+        [
+          3547.58257,
+          2282.78483
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-07-gate",
+      "points": [
+        [
+          3429.485782,
+          2842.877549
+        ],
+        [
+          3429.33282,
+          2844.62587
+        ],
+        [
+          3197,
+          2834
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-05-gate",
+      "points": [
+        [
+          3010.411562,
+          1643.885628
+        ],
+        [
+          3010.53398,
+          1645.63635
+        ],
+        [
+          3156,
+          1865
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-18-gate",
+      "points": [
+        [
+          2167.383282,
+          1973.86768
+        ],
+        [
+          2167.19984,
+          1975.61307
+        ],
+        [
+          2205.8502,
+          2319.19014
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-06-gate",
+      "points": [
+        [
+          2154.280971,
+          1695.856022
+        ],
+        [
+          2154.06709,
+          1697.59794
+        ],
+        [
+          2240.45143,
+          2314.63432
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-01-gate",
+      "points": [
+        [
+          2129.178878,
+          2195.842581
+        ],
+        [
+          2128.93463,
+          2197.5805
+        ],
+        [
+          2154.01145,
+          2326.66839
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-04-gate",
+      "points": [
+        [
+          2551.588437,
+          2915.885628
+        ],
+        [
+          2551.46601,
+          2917.63635
+        ],
+        [
+          2943.22615,
+          2835.95943
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-03-gate",
+      "points": [
+        [
+          2355.616717,
+          2893.86768
+        ],
+        [
+          2355.80016,
+          2895.61307
+        ],
+        [
+          2876.44177,
+          2808.16829
+        ]
+      ]
+    },
+    {
+      "id": "lane-residence-02-gate",
+      "points": [
+        [
+          2199.077037,
+          2800.827362
+        ],
+        [
+          2198.8025,
+          2802.56075
+        ],
+        [
+          2210.8025,
+          2802.56075
+        ],
+        [
+          2162.54336,
+          2397.41312
+        ]
+      ]
+    },
+    {
+      "id": "lane-granary-01-gate",
+      "points": [
+        [
+          3655.240807,
+          1654.895797
+        ],
+        [
+          3655.30432,
+          1656.71469
+        ],
+        [
+          3371.83235,
+          1658.82544
+        ]
+      ]
+    },
+    {
+      "id": "lane-granary-02-gate",
+      "points": [
+        [
+          3777.51868,
+          1686.883192
+        ],
+        [
+          3777.39172,
+          1688.69876
+        ],
+        [
+          3371.85107,
+          1675.37311
+        ]
+      ]
+    },
+    {
+      "id": "lane-granary-03-gate",
+      "points": [
+        [
+          3657.879579,
+          1786.89895
+        ],
+        [
+          3657.84782,
+          1788.71867
+        ],
+        [
+          3369.28916,
+          1742.58603
+        ]
+      ]
+    },
+    {
+      "id": "lane-granary-04-gate",
+      "points": [
+        [
+          3803.278753,
+          1830.862201
+        ],
+        [
+          3803.08851,
+          1832.67223
+        ],
+        [
+          3896.87458,
+          2156.4272
+        ]
+      ]
+    },
+    {
+      "id": "lane-granary-05-gate",
+      "points": [
+        [
+          3666.120422,
+          1923.898949
+        ],
+        [
+          3666.15218,
+          1925.71867
+        ],
+        [
+          3659.3414,
+          2176.28612
+        ]
+      ]
+    },
+    {
+      "id": "lane-granary-06-gate",
+      "points": [
+        [
+          3821.398626,
+          1946.873744
+        ],
+        [
+          3821.24,
+          1948.68682
+        ],
+        [
+          3861.28198,
+          2163.7185
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-office-gate",
+      "points": [
+        [
+          3607.51868,
+          2016.883192
+        ],
+        [
+          3607.39172,
+          2018.69876
+        ],
+        [
+          3609.89835,
+          2174.8972
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-storehouse-gate",
+      "points": [
+        [
+          3809.159101,
+          2046.848569
+        ],
+        [
+          3808.9373,
+          2048.655
+        ],
+        [
+          3826.45885,
+          2169.12544
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-storehouse-service",
+      "points": [
+        [
+          3810.840898,
+          2033.151431
+        ],
+        [
+          3811.0627,
+          2031.345
+        ],
+        [
+          3823.0627,
+          2031.345
+        ],
+        [
+          3826.45885,
+          2169.12544
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-01-gate",
+      "points": [
+        [
+          3168.601375,
+          1658.873744
+        ],
+        [
+          3168.76,
+          1660.68682
+        ],
+        [
+          3371.83235,
+          1658.82544
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-01-service",
+      "points": [
+        [
+          3167.398626,
+          1645.126256
+        ],
+        [
+          3167.24,
+          1643.31318
+        ],
+        [
+          3371.54427,
+          1642.3826
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-02-gate",
+      "points": [
+        [
+          3192.361117,
+          1780.890544
+        ],
+        [
+          3192.45637,
+          1782.70805
+        ],
+        [
+          3187.32813,
+          1863.45703
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-02-service",
+      "points": [
+        [
+          3191.638882,
+          1767.109457
+        ],
+        [
+          3191.54363,
+          1765.29195
+        ],
+        [
+          3366.46595,
+          1776.78759
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-05-gate",
+      "points": [
+        [
+          3514.759194,
+          1650.895797
+        ],
+        [
+          3514.69568,
+          1652.71469
+        ],
+        [
+          3371.83235,
+          1658.82544
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-05-service",
+      "points": [
+        [
+          3515.240807,
+          1637.104203
+        ],
+        [
+          3515.30432,
+          1635.28531
+        ],
+        [
+          3371.54427,
+          1642.3826
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-06-gate",
+      "points": [
+        [
+          3511.879579,
+          1784.89895
+        ],
+        [
+          3511.84782,
+          1786.71867
+        ],
+        [
+          3366.46595,
+          1776.78759
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-06-service",
+      "points": [
+        [
+          3512.120422,
+          1771.101051
+        ],
+        [
+          3512.15218,
+          1769.28133
+        ],
+        [
+          3368.00371,
+          1759.6383
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-07-gate",
+      "points": [
+        [
+          3510.120422,
+          1910.898949
+        ],
+        [
+          3510.15218,
+          1912.71867
+        ],
+        [
+          3352.10021,
+          1881.64764
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-07-service",
+      "points": [
+        [
+          3509.879579,
+          1897.10105
+        ],
+        [
+          3509.84782,
+          1895.28133
+        ],
+        [
+          3355.0921,
+          1863.94364
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-08-gate",
+      "points": [
+        [
+          3455.481319,
+          2046.883192
+        ],
+        [
+          3455.60828,
+          2048.69876
+        ],
+        [
+          3457.05968,
+          2172.80289
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-08-service",
+      "points": [
+        [
+          3454.51868,
+          2033.116808
+        ],
+        [
+          3454.39172,
+          2031.30124
+        ],
+        [
+          3324.80888,
+          2007.96369
+        ]
+      ]
+    },
+    {
+      "id": "lane-chenghuang-temple-compound-gate",
+      "points": [
+        [
+          3080.481319,
+          2066.883192
+        ],
+        [
+          3080.60828,
+          2068.69876
+        ],
+        [
+          3104.52496,
+          2226.04044
+        ]
+      ]
+    },
+    {
+      "id": "lane-barracks-01-gate",
+      "points": [
+        [
+          2274.398626,
+          1778.873744
+        ],
+        [
+          2274.24,
+          1780.68682
+        ],
+        [
+          2344.47981,
+          2302.69923
+        ]
+      ]
+    },
+    {
+      "id": "lane-barracks-02-gate",
+      "points": [
+        [
+          2534.638882,
+          1754.890543
+        ],
+        [
+          2534.54363,
+          1756.70805
+        ],
+        [
+          2571.25514,
+          2282.51222
+        ]
+      ]
+    },
+    {
+      "id": "lane-barracks-03-gate",
+      "points": [
+        [
+          2794.240807,
+          1722.895797
+        ],
+        [
+          2794.30432,
+          1724.71469
+        ],
+        [
+          3156,
+          1865
+        ]
+      ]
+    },
+    {
+      "id": "lane-barracks-04-gate",
+      "points": [
+        [
+          2263.51868,
+          1908.883192
+        ],
+        [
+          2263.39172,
+          1910.69876
+        ],
+        [
+          2309.76415,
+          2306.41886
+        ]
+      ]
+    },
+    {
+      "id": "lane-barracks-05-gate",
+      "points": [
+        [
+          2521.879579,
+          1894.89895
+        ],
+        [
+          2521.84782,
+          1896.71867
+        ],
+        [
+          2553.73448,
+          2283.9245
+        ]
+      ]
+    },
+    {
+      "id": "lane-barracks-06-gate",
+      "points": [
+        [
+          2784.361117,
+          1871.890544
+        ],
+        [
+          2784.45637,
+          1873.70805
+        ],
+        [
+          3155.68405,
+          1881.3888
+        ]
+      ]
+    },
+    {
+      "id": "lane-stable-01-gate",
+      "points": [
+        [
+          2304.759194,
+          2089.895797
+        ],
+        [
+          2304.69568,
+          2091.71469
+        ],
+        [
+          2327.11682,
+          2304.52983
+        ]
+      ]
+    },
+    {
+      "id": "lane-stable-02-gate",
+      "points": [
+        [
+          2590.361117,
+          2063.890544
+        ],
+        [
+          2590.45637,
+          2065.70805
+        ],
+        [
+          2606.33856,
+          2279.70167
+        ]
+      ]
+    },
+    {
+      "id": "lane-stable-03-gate",
+      "points": [
+        [
+          2866.601375,
+          1992.873744
+        ],
+        [
+          2866.76,
+          1994.68682
+        ],
+        [
+          2889.26288,
+          2254.47006
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-09-gate",
+      "points": [
+        [
+          2674.638882,
+          2166.890543
+        ],
+        [
+          2674.54363,
+          2168.70805
+        ],
+        [
+          2676.68103,
+          2274.03167
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-09-service",
+      "points": [
+        [
+          2675.361117,
+          2153.109456
+        ],
+        [
+          2675.45637,
+          2151.29195
+        ],
+        [
+          2687.45637,
+          2151.29195
+        ],
+        [
+          2676.68103,
+          2274.03167
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-10-gate",
+      "points": [
+        [
+          2940.240807,
+          2106.895797
+        ],
+        [
+          2940.30432,
+          2108.71469
+        ],
+        [
+          2960.69698,
+          2246.29889
+        ]
+      ]
+    },
+    {
+      "id": "lane-market-shop-10-service",
+      "points": [
+        [
+          2939.759194,
+          2093.104203
+        ],
+        [
+          2939.69568,
+          2091.28531
+        ],
+        [
+          2951.69568,
+          2091.28531
+        ],
+        [
+          2960.69698,
+          2246.29889
+        ]
+      ]
+    },
+    {
+      "id": "lane-yamen-main-hall-gate",
+      "points": [
+        [
+          2765.481319,
+          2614.883192
+        ],
+        [
+          2765.60828,
+          2616.69876
+        ],
+        [
+          2774,
+          2782
+        ]
+      ]
+    },
+    {
+      "id": "lane-yamen-rear-hall-gate",
+      "points": [
+        [
+          2744.481319,
+          2455.883192
+        ],
+        [
+          2744.60828,
+          2457.69876
+        ],
+        [
+          2710,
+          2480
+        ],
+        [
+          2710,
+          2670
+        ],
+        [
+          2772,
+          2740
+        ],
+        [
+          2774,
+          2782
+        ]
+      ]
+    },
+    {
+      "id": "lane-yamen-office-west-gate",
+      "points": [
+        [
+          2526.116808,
+          2610.481319
+        ],
+        [
+          2524.30124,
+          2610.60828
+        ],
+        [
+          2524.30124,
+          2622.60828
+        ],
+        [
+          2774,
+          2782
+        ]
+      ]
+    },
+    {
+      "id": "lane-yamen-office-east-gate",
+      "points": [
+        [
+          2974.116808,
+          2602.481319
+        ],
+        [
+          2972.30124,
+          2602.60828
+        ],
+        [
+          2825.43642,
+          2792.38364
+        ]
+      ]
+    },
+    {
+      "id": "lane-workshop-01-gate",
+      "points": [
+        [
+          2257.039706,
+          2521.83285
+        ],
+        [
+          2256.78641,
+          2523.63514
+        ],
+        [
+          2246.394105154587,
+          2529.63514
+        ],
+        [
+          2245.13656,
+          2389.46752
+        ]
+      ]
+    },
+    {
+      "id": "lane-workshop-02-gate",
+      "points": [
+        [
+          2436.481319,
+          2494.883192
+        ],
+        [
+          2436.60828,
+          2496.69876
+        ],
+        [
+          2448.60828,
+          2496.69876
+        ],
+        [
+          2415.41096,
+          2368.87232
+        ]
+      ]
+    },
+    {
+      "id": "lane-workshop-03-gate",
+      "points": [
+        [
+          2267.278753,
+          2688.862201
+        ],
+        [
+          2267.08851,
+          2690.67223
+        ],
+        [
+          2256.696205154587,
+          2696.67223
+        ],
+        [
+          2228.47872,
+          2391.21024
+        ]
+      ]
+    },
+    {
+      "id": "lane-workshop-04-gate",
+      "points": [
+        [
+          2379.759194,
+          2806.895797
+        ],
+        [
+          2379.69568,
+          2808.71469
+        ],
+        [
+          2391.69568,
+          2808.71469
+        ],
+        [
+          2329.44576,
+          2379.79392
+        ]
+      ]
+    },
+    {
+      "id": "lane-workshop-05-gate",
+      "points": [
+        [
+          2625.840898,
+          2871.848569
+        ],
+        [
+          2626.0627,
+          2873.655
+        ],
+        [
+          2876.44177,
+          2808.16829
+        ]
+      ]
+    },
+    {
+      "id": "lane-city-wall-tower-northwest-gate",
+      "points": [
+        [
+          2088,
+          1658.9
+        ],
+        [
+          2088,
+          1660.72
+        ],
+        [
+          2171.28297,
+          2324.08471
+        ]
+      ]
+    },
+    {
+      "id": "lane-city-wall-tower-northeast-gate",
+      "points": [
+        [
+          3740,
+          1616.9
+        ],
+        [
+          3740,
+          1618.72
+        ],
+        [
+          3371.54427,
+          1642.3826
+        ]
+      ]
+    },
+    {
+      "id": "lane-city-wall-tower-southwest-gate",
+      "points": [
+        [
+          2210,
+          2966.9
+        ],
+        [
+          2210,
+          2968.72
+        ],
+        [
+          2242,
+          2968.72
+        ],
+        [
+          2162.54336,
+          2397.41312
+        ]
+      ]
+    },
+    {
+      "id": "lane-city-wall-tower-southeast-gate",
+      "points": [
+        [
+          3970,
+          2776.9
+        ],
+        [
+          3970,
+          2778.72
+        ],
+        [
+          3959.6076951545865,
+          2784.72
+        ],
+        [
+          3958.61798,
+          2675.75043
+        ]
+      ]
+    },
+    {
+      "id": "lane-gate-north-gate",
+      "points": [
+        [
+          3400,
+          1636.9
+        ],
+        [
+          3400,
+          1638.72
+        ],
+        [
+          3371.54427,
+          1642.3826
+        ]
+      ]
+    },
+    {
+      "id": "lane-gate-east-gate",
+      "points": [
+        [
+          3820,
+          2201.9
+        ],
+        [
+          3820,
+          2203.72
+        ],
+        [
+          3815.03465,
+          2233.78082
+        ]
+      ]
+    },
+    {
+      "id": "lane-gate-west-gate",
+      "points": [
+        [
+          2180,
+          2306.9
+        ],
+        [
+          2180,
+          2308.72
+        ],
+        [
+          2188.56247,
+          2321.59321
+        ]
+      ]
+    },
+    {
+      "id": "lane-jincheng-gatehouse-gate",
+      "points": [
+        [
+          3012,
+          804.9
+        ],
+        [
+          3012,
+          806.72
+        ],
+        [
+          2992,
+          807
+        ],
+        [
+          2992,
+          779
+        ],
+        [
+          2959,
+          776
+        ],
+        [
+          2982,
+          640
+        ],
+        [
+          3030,
+          560
+        ],
+        [
+          3420,
+          585
+        ],
+        [
+          3458,
+          824
+        ],
+        [
+          3538,
+          1332
+        ]
+      ]
+    },
+    {
+      "id": "lane-yamen-gate-gate",
+      "points": [
+        [
+          2815,
+          2701.9
+        ],
+        [
+          2815,
+          2703.72
+        ],
+        [
+          2791.17365,
+          2784.80193
+        ]
+      ]
+    }
+  ],
+  "bindings": {
+    "assets/bazaar-arms.webp": "kit-bazaar-arms",
+    "assets/bazaar-bench.webp": "kit-bazaar-bench",
+    "assets/bazaar-desk.webp": "kit-bazaar-desk",
+    "assets/bazaar-drum.webp": "kit-bazaar-drum",
+    "assets/bazaar-freight.webp": "kit-bazaar-freight",
+    "assets/bazaar-money.webp": "kit-bazaar-money",
+    "assets/bazaar-silk.webp": "kit-bazaar-silk",
+    "assets/city-wall-tower.webp": "lanzhou-city-wall-tower",
+    "assets/courtyard-ground-v3.webp": "lanzhou-courtyard-ground-v3",
+    "assets/l0_01_deep_crater_bedrock.webp": "L0-01",
+    "assets/img-082989838ec385833eb1e5042be3677536aa721754acb668d258dea1ed0f201f.webp": "se-l4-song-woven-mat-round",
+    "assets/img-0c95343df6b2a7cee9a7a8cdb4661967c01a670df9022d68506429c0c9b446b3.webp": "se-l4-song-roof-grey-tile-cutout",
+    "assets/img-13392f0400b3b6d7169d8b55b2ba719e458f8c1544618af9afc3a5b7acf75499.webp": "se-l4-song-bed-carved",
+    "assets/img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d.webp": "l1-grey-tile",
+    "assets/img-3566200b9c9572a6ee9513583193d2dc7b552acf78d7d08e22cec1a237ca3c81.webp": "se-l4-song-screen-altar",
+    "assets/img-4677ca71d7b4c6bd85397a577afce2bc6ef3f09b67a1daa72857e3f72922953b.webp": "lanzhou-courtyard-ground-v3",
+    "assets/img-4dcbd98cda46bf3449e09989f9d007c31f327ebd8971f27f68404761df788bbb.webp": "se-l4-song-wardrobe-bookshelf",
+    "assets/img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd.webp": "se-l2-song-interior-brick-floor",
+    "assets/img-71b6666abd50669da7776328bed6b0f926015f5f0b38cd113003a30a344ccc38.webp": "kit-beam",
+    "assets/img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98.webp": "l1-rampart",
+    "assets/img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9.webp": "kit-slate",
+    "assets/img-c5207c87c72e911882386fc2e1b1d600f315e215fea72baeb08c173a30fe27a3.webp": "lanzhou-street-stone-v3",
+    "assets/img-c800bc8c93dfe0e31b90365827a84382ef3e5a5349844fbfae55a0b6cddeb6ce.webp": "kit-palace-off",
+    "assets/img-d48f923ba488c2144c228184d87cf8ec5c260fa21c9385cf18c16b1106ab7c4a.webp": "kit-palace",
+    "assets/img-ef3a4c169bea12344bc7a0a4539a9e08e167fdaf77ae28c02d8070d01b4a514c.webp": "se-l4-song-baxian-table",
+    "assets/img-f40d717130cd92bc6f373aa51f5c086b2cfdd338430205ae96e78a8f928bf8f4.webp": "kit-coals",
+    "assets/img-f56ef2d4fe3c25bdc648bd1f5d40d005d18e410eba1807838aab8a298900e068.webp": "kit-coals-off",
+    "assets/jincheng-gatehouse.webp": "lanzhou-jincheng-gatehouse",
+    "assets/library/barracks-01.webp": "lanzhou-barracks-01",
+    "assets/library/barracks-02.webp": "lanzhou-barracks-02",
+    "assets/library/chenghuang-temple.webp": "lanzhou-chenghuang-temple",
+    "assets/library/city-gatehouse.webp": "lanzhou-city-gatehouse",
+    "assets/library/city/farm-01.webp": "farm-01-ddb5b39707",
+    "assets/library/city/farm-02.webp": "farm-02-e183e3f621",
+    "assets/library/city/farm-03.webp": "farm-03-1ddcfe2461",
+    "assets/library/city/farm-04.webp": "farm-04-5c7b511856",
+    "assets/library/city/farm-05.webp": "farm-05-04145c620f",
+    "assets/library/city/farm-06.webp": "farm-06-5b231778fd",
+    "assets/library/city/gate-01.webp": "gate-01-08c4d14dc3",
+    "assets/library/city/gate-02.webp": "gate-02-bbf67df408",
+    "assets/library/city/gate-03.webp": "gate-03-93e68fd8d6",
+    "assets/library/city/gate-04.webp": "gate-04-5c8ab20d54",
+    "assets/library/city/gate-05.webp": "gate-05-58364c45b5",
+    "assets/library/city/gate-06.webp": "gate-06-60615dc6b9",
+    "assets/library/city/green-01.webp": "green-01-cf7f1347fc",
+    "assets/library/city/green-02.webp": "green-02-b9383661a3",
+    "assets/library/city/green-03.webp": "green-03-2fb1109325",
+    "assets/library/city/green-04.webp": "green-04-b321cc88d3",
+    "assets/library/city/green-05.webp": "green-05-1c0eab0920",
+    "assets/library/city/green-06.webp": "green-06-ec359f105c",
+    "assets/library/city/green-07.webp": "green-07-7b93e66121",
+    "assets/library/city/green-08.webp": "green-08-da2caa59ac",
+    "assets/library/city/green-09.webp": "green-09-40cbad42b3",
+    "assets/library/city/green-10.webp": "green-10-6a8d44374e",
+    "assets/library/city/ground-01.webp": "ground-01-0491e787b5",
+    "assets/library/city/ground-02.webp": "ground-02-13cda41b93",
+    "assets/library/city/ground-03.webp": "ground-03-ebd3beaa17",
+    "assets/library/city/ground-04.webp": "ground-04-f5b60258b7",
+    "assets/library/city/ground-05.webp": "ground-05-9c74f457c7",
+    "assets/library/city/ground-06.webp": "ground-06-6006db5bd0",
+    "assets/library/city/ground-07.webp": "ground-07-12979b4380",
+    "assets/library/city/ground-08.webp": "ground-08-c0c0e9fe5f",
+    "assets/library/city/official-02.webp": "official-02-2455be5289",
+    "assets/library/city/official-06.webp": "official-06-4811654eb3",
+    "assets/library/city/river-01.webp": "river-01-b8c21e73b3",
+    "assets/library/city/river-02.webp": "river-02-3bbaec5f16",
+    "assets/library/city/river-03.webp": "river-03-d5462afc11",
+    "assets/library/city/river-04.webp": "river-04-bb2361b44f",
+    "assets/library/granary-01.webp": "lanzhou-granary-01",
+    "assets/library/granary-02.webp": "lanzhou-granary-02",
+    "assets/library/l3_01_song_brick_tile_rubble.webp": "L3-01",
+    "assets/library/l3_03_fallen_timber_charred_woods.webp": "L3-03",
+    "assets/library/loess-terrain-v2.webp": "lanzhou-loess-terrain-v2",
+    "assets/library/market-office-hall.webp": "lanzhou-market-office-hall",
+    "assets/library/market-shop-01.webp": "lanzhou-market-shop-01",
+    "assets/library/market-shop-02.webp": "lanzhou-market-shop-02",
+    "assets/library/market-shop-03.webp": "lanzhou-market-shop-03",
+    "assets/library/market-storehouse.webp": "lanzhou-market-storehouse",
+    "assets/library/quarters/court-04.webp": "court-04-b3c2629f70",
+    "assets/library/quarters/quay-01.webp": "quay-01-31bfe1ab7b",
+    "assets/library/quarters/quay-02.webp": "quay-02-5d6a0df4c7",
+    "assets/library/quarters/quay-03.webp": "quay-03-ea89b2c8e9",
+    "assets/library/quarters/quay-04.webp": "quay-04-e2cbedabf2",
+    "assets/library/quarters/watch-01.webp": "watch-01-2f95da9667",
+    "assets/library/quarters/watch-02.webp": "watch-02-fd96c5fbc7",
+    "assets/library/quarters/watch-03.webp": "watch-03-ba144e70dc",
+    "assets/library/quarters/watch-04.webp": "watch-04-a34223930f",
+    "assets/library/quarters/wild-01.webp": "wild-01-1b00fa4802",
+    "assets/library/quarters/wild-02.webp": "wild-02-3fa8c2e189",
+    "assets/library/quarters/wild-03.webp": "wild-03-091af1f99d",
+    "assets/library/quarters/wild-04.webp": "wild-04-eb65170aea",
+    "assets/library/residence-courtyard-01.webp": "lanzhou-residence-courtyard-01",
+    "assets/library/residence-courtyard-02.webp": "lanzhou-residence-courtyard-02",
+    "assets/library/residence-house-01.webp": "lanzhou-residence-house-01",
+    "assets/library/residence-house-02.webp": "lanzhou-residence-house-02",
+    "assets/library/residence-house-03.webp": "lanzhou-residence-house-03",
+    "assets/library/rubble-atlas.webp": "ruins-house-atlas",
+    "assets/library/stable-01.webp": "lanzhou-stable-01",
+    "assets/library/stable-02.webp": "lanzhou-stable-02",
+    "assets/library/street-stone-v3.webp": "lanzhou-street-stone-v3",
+    "assets/library/tree-elm-canopy-v2.webp": "lanzhou-tree-elm-canopy-v2",
+    "assets/library/workshop-01.webp": "lanzhou-workshop-01",
+    "assets/library/workshop-02.webp": "lanzhou-workshop-02",
+    "assets/library/yamen-gate.webp": "lanzhou-yamen-gate",
+    "assets/library/yamen-hall.webp": "lanzhou-yamen-hall",
+    "assets/library/yamen-side-hall.webp": "lanzhou-yamen-side-hall",
+    "assets/library/yellow-river-pontoon.webp": "lanzhou-yellow-river-pontoon",
+    "assets/library/yellow-river.webp": "lanzhou-yellow-river",
+    "assets/l1_01_scorched_cracked_mud.webp": "L1-01",
+    "assets/stair-stone-down.webp": "kit-stair-stone-down",
+    "assets/stair-stone.webp": "kit-stair-stone"
+  },
+  "edition": "0.3.0"
+}

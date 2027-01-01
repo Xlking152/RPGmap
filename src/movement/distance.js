@@ -114,3 +114,64 @@ export function movementRouteBands(route, inspection = {}, metersPerUnit = 1) {
   }
   return { bands, segments, distance, cost, remaining: Number.isFinite(budget) ? Math.max(0, budget - spent) : null };
 }
+
+export function remainingSpeed({speedMeters:s,speedUnits,spentMeters=0,budgetMeters}={}){
+  const budget=budgetMeters==null?Infinity:budgetMeters-spentMeters;
+  const speed=s>0?s-(speedUnits==null?spentMeters:speedUnits*s):Infinity;
+  const left=Math.min(budget,speed);
+  return Number.isFinite(left)?Math.max(0,left):null;
+}
+
+// Test each cell interval (including corner grazes) before asking the
+// movement engine for terrain, contacts or blocking geometry.
+export function knownRoute(route,cell,known){
+  for(let i=1;i<route.length;i++){
+    const a=route[i-1],b=route[i],cuts=[0,1];
+    for(const key of ['x','y']){
+      const lo=Math.min(a[key],b[key]),hi=Math.max(a[key],b[key]);
+      if(!Number.isFinite(hi-lo)||!(cell>0)||(hi-lo)/cell>10000)return false;
+      for(let k=Math.floor(lo/cell)+1;k*cell<hi;k++)cuts.push((k*cell-a[key])/(b[key]-a[key]));
+    }
+    cuts.sort((a,b)=>a-b);
+    const test=t=>known(Math.floor((a.x+(b.x-a.x)*t)/cell),Math.floor((a.y+(b.y-a.y)*t)/cell));
+    if(!test(0)||!test(1)||cuts.some((v,j)=>j&&!test((v+cuts[j-1])/2)))return false;
+  }
+  return true;
+}
+
+// Only used for an actual exploration request. Intersect party knowledge before
+// geometry queries. Never send the rest of the route across an unseen boundary.
+export function explorationPrefix(origin, route, members, cell, known) {
+  const prefix = [];
+  let from = origin;
+  for (const to of route) {
+    const length = Math.hypot(to.x-from.x,to.y-from.y);
+    const visible = (a,b) => members.every(({dx,dy}) => knownRoute([
+      {x:a.x+dx,y:a.y+dy},{x:b.x+dx,y:b.y+dy}
+    ],cell,known));
+    if (visible(from,to)) {
+      prefix.push(to);
+      from = to;
+      continue;
+    }
+    if (!(cell > 0) || !Number.isFinite(length) || length/cell > 10000) return null;
+    // One exploration quantum beyond the last jointly known point, irrespective
+    // of how much of the route precedes it. Preserve all bends before that.
+    let low = 0, high = length;
+    const point = d => d >= length ? to : {
+      x:from.x+(to.x-from.x)*d/length, y:from.y+(to.y-from.y)*d/length,
+      ...(Number.isFinite(to.elevationMeters) && {elevationMeters:
+        (from.elevationMeters??0)+(to.elevationMeters-(from.elevationMeters??0))*d/length})
+    };
+    if (visible(from,from)) {
+      for (let i=0; i<40 && high-low>1e-8; i++) {
+        const mid=(low+high)/2;
+        if (visible(from,point(mid))) low=mid;
+        else high=mid;
+      }
+    }
+    prefix.push(point(Math.min(length,low+cell)));
+    return {waypoints:prefix,unknown:true};
+  }
+  return {waypoints:route,unknown:false};
+}

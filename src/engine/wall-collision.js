@@ -1,3 +1,4 @@
+import {installedOpening,unsupportedOpenings} from '../engine/opening-support.js';
 import { normalizePolygonGeometry, polygonDifference, polygonBounds, boundsOverlap } from './geometry.js';
 import { featureBlockingHeightMeters } from '../elevation/model.js';
 import { floorBase } from './support.js';
@@ -64,6 +65,30 @@ function rectangularWallParts(solid, openings) {
   return parts;
 }
 
+// Damage ledgers round world coordinates to 1e-9. On a rotated face this
+// can leave a hairline connecting two solid pieces. Extend only the matched
+// boundary vertices on the collision copy, never the authored aperture.
+function flushDamage(ring, host) {
+  if (!Array.isArray(ring?.[0]) || typeof ring[0][0] !== 'number' || host.length !== 1) return ring;
+  const outer = host[0][0];
+  let winding = 0;
+  for (let i=1;i<outer.length;i++) {
+    const [x,y]=outer[i-1], [X,Y]=outer[i];
+    winding += (x-outer[0][0])*(Y-y)-(y-outer[0][1])*(X-x);
+  }
+  return ring.map(([x,y]) => {
+    let dx=0, dy=0;
+    for (let i=1;i<outer.length;i++) {
+      const [a,b]=outer[i-1], u=outer[i][0]-a, v=outer[i][1]-b;
+      const n=Math.hypot(u,v), t=(x-a)*u+(y-b)*v;
+      if (!n || t<0 || t>n*n || Math.abs((x-a)*v-(y-b)*u)>2e-9*n) continue;
+      dx+=Math.sign(winding)*v/n;
+      dy-=Math.sign(winding)*u/n;
+    }
+    return [x+dx*1e-8,y+dy*1e-8];
+  });
+}
+
 // Static and drawn structures have the same runtime representation. The
 // authored artwork remains untouched. Only solid portions are indexed.
 export function buildCollisionField(base, scene, shapes, mover, stateFor, indexRegion, apertureCache = null) {
@@ -77,8 +102,10 @@ export function buildCollisionField(base, scene, shapes, mover, stateFor, indexR
   const alias = new Map(drawn.map(s => [s.id, s.featureId || s.id]));
   const entries = [];
   const openings = new Map();
+  const missing = unsupportedOpenings(map,scene);
   const masks = structuralMasksByFeature(scene);
   function add(feature, id, kind, polygon, level, host, shape = null) {
+    if (missing.has(id)) return;
     if (activeFloor && level !== activeFloor) return;
     // Both the solid and any aperture it contributes must intersect the
     // complete set of cast rays to matter for this one query.
@@ -98,13 +125,18 @@ export function buildCollisionField(base, scene, shapes, mover, stateFor, indexR
         !(base.featureStates?.[id]?.shuttered ?? (shape?.shuttered || state.shuttered))) return;
     if ((nav?.passableWhenOpen || kind === 'door') && state.open) return;
     const breakable = Boolean(shape || nav?.passableWhenDestroyed || nav?.damageCreatesPassage);
-    if ((breakable || masks.has(id)) && (state.destroyed || scene?.destroyedObjectIds?.includes(id))) return;
+    const destroyed = state.destroyed || scene?.destroyedObjectIds?.includes(id);
+    const support = destroyed && kind==='window' && host && map.features.find(f=>f.id===host);
+    // Breaking just the sash still requires a vault. The missing-host check
+    // above removes the sill when its actual installation is gone.
+    const sill = support && !mover.areaEffect && (support.floorId||ground)===level && installedOpening(support,feature);
+    if (!sill && (breakable || masks.has(id)) && destroyed) return;
     const height = shape ? shape.blockingHeightMeters : featureBlockingHeightMeters(feature, state);
     const baseFloor = map.floors?.find(f => f.id === level);
     const bottom = floorBase(baseFloor);
     const top = height == null ? Infinity : bottom + height;
     if (!mover.elevationAtPoint && mover.elevationMeters > top) return;
-    entries.push({ id, level, polygon, top, breakable, shape });
+    entries.push({ id, level, polygon, top, breakable, sill, shape });
   }
   for (const feature of base.structures) {
     if (replaced.has(feature.id)) continue;
@@ -126,9 +158,9 @@ export function buildCollisionField(base, scene, shapes, mover, stateFor, indexR
     hits.get(hit.featureId).push(hit.polygon);
   }
   const byChunk = new Map();
-  for (const { id, level, polygon, top, breakable, shape } of entries) {
+  for (const { id, level, polygon, top, breakable, sill, shape } of entries) {
     let solid = normalizePolygonGeometry(polygon);
-    const cuts = [...((breakable ? hits : masks).get(id) || [])];
+    const cuts = sill ? [] : ((breakable ? hits : masks).get(id) || []).map(ring => flushDamage(ring,solid));
     if (shape) cuts.push(...shapeDamagePolygons(shape.id, level, scene));
     const pristine = !shape && !cuts.length;
     for (const opening of openings.get(id) || []) {

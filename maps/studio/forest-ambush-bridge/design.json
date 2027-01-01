@@ -1,0 +1,1039 @@
+{
+  "format": "rpgmap-project",
+  "schemaVersion": 1,
+  "id": "editor-forest-ambush-bridge",
+  "name": "林间溪桥伏击战",
+  "version": "1.1.0",
+  "grid": {
+    "cols": 25,
+    "rows": 35,
+    "meters": 1.5
+  },
+  "objects": [
+    {
+      "id": "part-f1cbec6c9c4333bffca4",
+      "locked": true,
+      "label": "road-north-south",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          15.8,
+          0
+        ],
+        [
+          20.6,
+          0
+        ],
+        [
+          21.3,
+          10.5
+        ],
+        [
+          21,
+          21.8
+        ],
+        [
+          21.4,
+          30.8
+        ],
+        [
+          21.8,
+          41.5
+        ],
+        [
+          20.8,
+          52.5
+        ],
+        [
+          16,
+          52.5
+        ],
+        [
+          16.8,
+          41.5
+        ],
+        [
+          16.4,
+          30.8
+        ],
+        [
+          16.2,
+          21.8
+        ],
+        [
+          16.5,
+          10.5
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-8fd61960babbc2e45582",
+      "locked": true,
+      "label": "林间溪河",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "pond",
+      "points": [
+        [
+          0,
+          22.6
+        ],
+        [
+          6.5,
+          22
+        ],
+        [
+          13.5,
+          22.8
+        ],
+        [
+          18.8,
+          23
+        ],
+        [
+          25,
+          22.6
+        ],
+        [
+          31.5,
+          21.8
+        ],
+        [
+          37.5,
+          22.4
+        ],
+        [
+          37.5,
+          28.6
+        ],
+        [
+          31,
+          28
+        ],
+        [
+          24.8,
+          28.8
+        ],
+        [
+          18.8,
+          29
+        ],
+        [
+          13.2,
+          28.8
+        ],
+        [
+          6.2,
+          28.2
+        ],
+        [
+          0,
+          28.8
+        ]
+      ],
+      "waterLevel": 0,
+      "texture": "img-6a0748572980e97152cf3ec215253e73708aec506bbea0d2f82f4305bd321cac",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-5dc9e9d491f25e0faaa0",
+      "locked": true,
+      "label": "北岸低洼凹陷",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "points": [
+        [
+          26.2,
+          16
+        ],
+        [
+          31,
+          15.6
+        ],
+        [
+          34.8,
+          16.8
+        ],
+        [
+          35.4,
+          20
+        ],
+        [
+          34.2,
+          19.7
+        ],
+        [
+          29.6,
+          19.8
+        ],
+        [
+          25.8,
+          19.6
+        ],
+        [
+          25.2,
+          18.4
+        ]
+      ],
+      "terrain": "depression",
+      "elevation": -1.5
+    },
+    {
+      "id": "part-67d7180d3223a3d33f82",
+      "locked": true,
+      "label": "南岸林坡",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "points": [
+        [
+          26.4,
+          32.2
+        ],
+        [
+          31.5,
+          31.8
+        ],
+        [
+          35.2,
+          33.6
+        ],
+        [
+          35.6,
+          38.2
+        ],
+        [
+          34,
+          41.8
+        ],
+        [
+          29.2,
+          42.2
+        ],
+        [
+          25.6,
+          40.4
+        ],
+        [
+          25.2,
+          35.6
+        ]
+      ],
+      "terrain": "hill",
+      "elevation": 2,
+      "texture": "img-a67d39d877e51702a4a22ba08f81181b4593c1f60961eed48039be65403f04a7",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4716061c5fb83a5584ab",
+      "locked": true,
+      "label": "北岸防洪堤",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        22,
+        20.85
+      ],
+      "end": [
+        37.5,
+        20.85
+      ],
+      "height": 1.5
+    },
+    {
+      "id": "part-96e8fcee409ffc4f5233",
+      "locked": true,
+      "label": "官道木桥",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "bridge",
+      "points": [
+        [
+          15.75,
+          22.4
+        ],
+        [
+          21.75,
+          22.4
+        ],
+        [
+          21.75,
+          29.6
+        ],
+        [
+          15.75,
+          29.6
+        ]
+      ],
+      "texture": "img-8d92cd765ece3787df74e951bb56de921be898fe561e319cee0438f4b4d58ddd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a43ee1036500243e82b7",
+      "locked": true,
+      "label": "古松（西北甲）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "tree",
+      "points": [
+        [
+          3,
+          4
+        ],
+        [
+          6.4,
+          4
+        ],
+        [
+          6.4,
+          7.4
+        ],
+        [
+          3,
+          7.4
+        ]
+      ],
+      "texture": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-f7263c8314fefa422f5a",
+      "locked": true,
+      "label": "阔叶乔木（西北乙）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "tree",
+      "points": [
+        [
+          10.5,
+          17
+        ],
+        [
+          13.9,
+          17
+        ],
+        [
+          13.9,
+          20.4
+        ],
+        [
+          10.5,
+          20.4
+        ]
+      ],
+      "texture": "img-fbac09b07973a939efd8a106067037c5b9a5a4de6027169181e8431632510bdb",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-5caf35422e3f3b0c33ad",
+      "locked": true,
+      "label": "阔叶乔木（东北甲）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "tree",
+      "points": [
+        [
+          27,
+          6
+        ],
+        [
+          30.4,
+          6
+        ],
+        [
+          30.4,
+          9.4
+        ],
+        [
+          27,
+          9.4
+        ]
+      ],
+      "texture": "img-b25ea77bedd6d651e83406c99739d59a3b824fb08e95056803deb542cf503f63",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-acf9a153831275895869",
+      "locked": true,
+      "label": "古松（东北乙）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "tree",
+      "points": [
+        [
+          31,
+          11
+        ],
+        [
+          34.4,
+          11
+        ],
+        [
+          34.4,
+          14.4
+        ],
+        [
+          31,
+          14.4
+        ]
+      ],
+      "texture": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-23546b2a375c7202ee7e",
+      "locked": true,
+      "label": "老榆树（西南甲）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "tree",
+      "points": [
+        [
+          4,
+          33
+        ],
+        [
+          7.6,
+          33
+        ],
+        [
+          7.6,
+          36.6
+        ],
+        [
+          4,
+          36.6
+        ]
+      ],
+      "texture": "img-fbac09b07973a939efd8a106067037c5b9a5a4de6027169181e8431632510bdb",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-c405b2d1f79ab963aefb",
+      "locked": true,
+      "label": "老榆树（西南乙）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "tree",
+      "points": [
+        [
+          9,
+          43
+        ],
+        [
+          12.6,
+          43
+        ],
+        [
+          12.6,
+          46.6
+        ],
+        [
+          9,
+          46.6
+        ]
+      ],
+      "texture": "img-b25ea77bedd6d651e83406c99739d59a3b824fb08e95056803deb542cf503f63",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-21af46ae53745400311a",
+      "locked": true,
+      "label": "灌木丛（东南）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          29,
+          35
+        ],
+        [
+          32,
+          35
+        ],
+        [
+          32,
+          38
+        ],
+        [
+          29,
+          38
+        ]
+      ],
+      "texture": "img-24160cadef21ce82cfd9c6a1e1142d9247f52793ee342448430fede9f9ca4caa",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9c38dc7df75e372b5a0e",
+      "locked": true,
+      "label": "灌木丛（西南）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          3,
+          17
+        ],
+        [
+          5.4,
+          17
+        ],
+        [
+          5.4,
+          19.2
+        ],
+        [
+          3,
+          19.2
+        ]
+      ],
+      "texture": "img-3796de19a91c4e58ee1de9ce113323ad5853a118aedb93079e26266b102ca1bc",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d7f56d251f4e9dfa03c3",
+      "locked": true,
+      "label": "蕨类灌木掩体",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          12.2,
+          31.5
+        ],
+        [
+          14.6,
+          31.5
+        ],
+        [
+          14.6,
+          33.5
+        ],
+        [
+          12.2,
+          33.5
+        ]
+      ],
+      "texture": "img-4c0c7b10a07b2690f2276aa990e88e4179b0d83d197e6c228410e8ddeb49f509",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-dbd1b318445ca3d84d04",
+      "label": "decor-tree-nw-edge",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          0.4,
+          0.6
+        ],
+        [
+          4.4,
+          0.6
+        ],
+        [
+          4.4,
+          4.6
+        ],
+        [
+          0.4,
+          4.6
+        ]
+      ],
+      "texture": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-1f1377c0dd637921e9ce",
+      "label": "decor-tree-nw-mid",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          7.4,
+          1.2
+        ],
+        [
+          11.2,
+          1.2
+        ],
+        [
+          11.2,
+          5
+        ],
+        [
+          7.4,
+          5
+        ]
+      ],
+      "texture": "img-fbac09b07973a939efd8a106067037c5b9a5a4de6027169181e8431632510bdb",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d8206ecd120f03a1c0f2",
+      "label": "decor-bush-nw-road",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          12.6,
+          7.5
+        ],
+        [
+          15,
+          7.5
+        ],
+        [
+          15,
+          9.8
+        ],
+        [
+          12.6,
+          9.8
+        ]
+      ],
+      "texture": "img-24160cadef21ce82cfd9c6a1e1142d9247f52793ee342448430fede9f9ca4caa",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-3aa0f8192efcadece012",
+      "label": "decor-fern-nw-1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          0.8,
+          11.2
+        ],
+        [
+          3.2,
+          11.2
+        ],
+        [
+          3.2,
+          13.4
+        ],
+        [
+          0.8,
+          13.4
+        ]
+      ],
+      "texture": "img-4c0c7b10a07b2690f2276aa990e88e4179b0d83d197e6c228410e8ddeb49f509",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-93a59b749efee710ff21",
+      "label": "decor-tree-ne-edge",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          32.8,
+          1
+        ],
+        [
+          37,
+          1
+        ],
+        [
+          37,
+          5.2
+        ],
+        [
+          32.8,
+          5.2
+        ]
+      ],
+      "texture": "img-b25ea77bedd6d651e83406c99739d59a3b824fb08e95056803deb542cf503f63",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e84adab5f4aaf2509843",
+      "label": "decor-bush-ne-1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          23,
+          3.2
+        ],
+        [
+          25.5,
+          3.2
+        ],
+        [
+          25.5,
+          5.5
+        ],
+        [
+          23,
+          5.5
+        ]
+      ],
+      "texture": "img-3796de19a91c4e58ee1de9ce113323ad5853a118aedb93079e26266b102ca1bc",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4291cfb5ae101771c31c",
+      "label": "decor-rock-ne-bank",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          22.6,
+          18.8
+        ],
+        [
+          25.2,
+          18.8
+        ],
+        [
+          25.2,
+          20.4
+        ],
+        [
+          22.6,
+          20.4
+        ]
+      ],
+      "texture": "img-de9c78525678373700894edf4f6c0d49c06f52f5b5006f4a8582509cefd313d4",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b8a9ce9435efc4aecf12",
+      "label": "decor-tree-sw-edge",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          0.5,
+          37.8
+        ],
+        [
+          4.7,
+          37.8
+        ],
+        [
+          4.7,
+          42
+        ],
+        [
+          0.5,
+          42
+        ]
+      ],
+      "texture": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b1fc34b0447c0061b6df",
+      "label": "decor-tree-sw-bot",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          3.2,
+          46.8
+        ],
+        [
+          7.4,
+          46.8
+        ],
+        [
+          7.4,
+          51
+        ],
+        [
+          3.2,
+          51
+        ]
+      ],
+      "texture": "img-fbac09b07973a939efd8a106067037c5b9a5a4de6027169181e8431632510bdb",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b5727e9d077bf754ecef",
+      "label": "decor-bush-sw-road",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          12.2,
+          47
+        ],
+        [
+          14.8,
+          47
+        ],
+        [
+          14.8,
+          49.4
+        ],
+        [
+          12.2,
+          49.4
+        ]
+      ],
+      "texture": "img-24160cadef21ce82cfd9c6a1e1142d9247f52793ee342448430fede9f9ca4caa",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d3f2b65e44f474cb7061",
+      "label": "decor-tree-se-1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          32.2,
+          43.2
+        ],
+        [
+          36.6,
+          43.2
+        ],
+        [
+          36.6,
+          47.6
+        ],
+        [
+          32.2,
+          47.6
+        ]
+      ],
+      "texture": "img-b25ea77bedd6d651e83406c99739d59a3b824fb08e95056803deb542cf503f63",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-549b3076e21e0ce95505",
+      "label": "decor-tree-se-2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          25,
+          46.5
+        ],
+        [
+          29,
+          46.5
+        ],
+        [
+          29,
+          50.5
+        ],
+        [
+          25,
+          50.5
+        ]
+      ],
+      "texture": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e68acc077bacf1e0028b",
+      "label": "decor-fern-se",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          23.2,
+          31.8
+        ],
+        [
+          25.5,
+          31.8
+        ],
+        [
+          25.5,
+          33.9
+        ],
+        [
+          23.2,
+          33.9
+        ]
+      ],
+      "texture": "img-4c0c7b10a07b2690f2276aa990e88e4179b0d83d197e6c228410e8ddeb49f509",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4f10d9960237ecb64800",
+      "label": "decor-rock-sw-bank",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          6.4,
+          29.8
+        ],
+        [
+          9.2,
+          29.8
+        ],
+        [
+          9.2,
+          31.5
+        ],
+        [
+          6.4,
+          31.5
+        ]
+      ],
+      "texture": "img-de9c78525678373700894edf4f6c0d49c06f52f5b5006f4a8582509cefd313d4",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-3ab04b4a17531c450f1f",
+      "label": "南岸官道",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        18.75,
+        42
+      ]
+    },
+    {
+      "id": "part-f630cf9f9f63626da714",
+      "label": "北岸官道",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        18.75,
+        9
+      ]
+    },
+    {
+      "id": "part-f1661a8526e26860e10a",
+      "label": "西侧林间空地",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        7.5,
+        12
+      ]
+    },
+    {
+      "id": "part-b047f3b630733559bac1",
+      "locked": true,
+      "label": "木桥北端引路灯",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        16.2,
+        22.8
+      ],
+      "bright": 1.5,
+      "dim": 3,
+      "color": "#ffd27f",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-0f7ac10dfed59e741b44",
+      "locked": true,
+      "label": "木桥南端引路灯",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        21.3,
+        29
+      ],
+      "bright": 1.5,
+      "dim": 3,
+      "color": "#ffd27f",
+      "lit": true,
+      "preset": "lamp"
+    }
+  ],
+  "sourceDigest": "ad6090570663fbcdef6d6dbf0ea63ac0d37b2aa1585e658338cb2759ffce6884",
+  "theme": "neutral-nature",
+  "images": [
+    {
+      "id": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "key": "L2-02",
+      "label": "L2-02"
+    },
+    {
+      "id": "img-6a0748572980e97152cf3ec215253e73708aec506bbea0d2f82f4305bd321cac",
+      "key": "L2-04",
+      "label": "L2-04"
+    },
+    {
+      "id": "img-a67d39d877e51702a4a22ba08f81181b4593c1f60961eed48039be65403f04a7",
+      "key": "L4-01A",
+      "label": "L4-01A"
+    },
+    {
+      "id": "img-8d92cd765ece3787df74e951bb56de921be898fe561e319cee0438f4b4d58ddd",
+      "key": "L4-03A",
+      "label": "L4-03A"
+    },
+    {
+      "id": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "key": "L4-04C",
+      "label": "L4-04C"
+    },
+    {
+      "id": "img-fbac09b07973a939efd8a106067037c5b9a5a4de6027169181e8431632510bdb",
+      "key": "L4-04A",
+      "label": "L4-04A"
+    },
+    {
+      "id": "img-b25ea77bedd6d651e83406c99739d59a3b824fb08e95056803deb542cf503f63",
+      "key": "L4-04B",
+      "label": "L4-04B"
+    },
+    {
+      "id": "img-24160cadef21ce82cfd9c6a1e1142d9247f52793ee342448430fede9f9ca4caa",
+      "key": "L4-04D",
+      "label": "L4-04D"
+    },
+    {
+      "id": "img-3796de19a91c4e58ee1de9ce113323ad5853a118aedb93079e26266b102ca1bc",
+      "key": "L4-04E",
+      "label": "L4-04E"
+    },
+    {
+      "id": "img-4c0c7b10a07b2690f2276aa990e88e4179b0d83d197e6c228410e8ddeb49f509",
+      "key": "L4-04F",
+      "label": "L4-04F"
+    },
+    {
+      "id": "img-37dd16f69ffd2b2f5afc7fa64b8f3ca83ec5376a80ae622353a29a726b972975",
+      "key": "L4-01C",
+      "label": "L4-01C"
+    },
+    {
+      "id": "img-99c3fb97217fb2c07933b92513b162fdac627a8dd74c0fccf369adf0c58fd3c5",
+      "key": "L4-02E",
+      "label": "L4-02E"
+    },
+    {
+      "id": "img-de9c78525678373700894edf4f6c0d49c06f52f5b5006f4a8582509cefd313d4",
+      "key": "illustration-de9c785256",
+      "label": "decor-rock-ne-bank"
+    }
+  ]
+}

@@ -24,7 +24,7 @@ function finiteOr(value, fallback = 0) {
   return Number.isFinite(fallbackNumber) ? fallbackNumber : 0;
 }
 
-export const TOKEN_DIAMETERS_METERS = Object.freeze([1, 5, 10, 20]);
+export const TOKEN_DIAMETERS_METERS = Object.freeze([1, 1.5, 5, 10, 20]);
 
 export function normalizeTokenDiameterMeters(value, fallback = 1) {
   const candidate = Number(value);
@@ -57,6 +57,7 @@ export function tokenDiameterMeters(token) {
   // `size` was an unused V1.5 field. Only exact supported legacy values are
   // accepted during one-way normalization, so an old visual scale never turns
   // a Token into a giant.
+  if(Number(token?.diameterMeters??token?.size)===1.5 && token?.sizeProfileVersion!==2)return 1;
   return normalizeTokenDiameterMeters(token?.diameterMeters ?? token?.size, 1);
 }
 

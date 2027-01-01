@@ -1,0 +1,1911 @@
+{
+  "format": "rpgmap-project",
+  "schemaVersion": 1,
+  "id": "editor-south-market",
+  "name": "兰州 · south-market",
+  "version": "1.0.0",
+  "grid": {
+    "cols": 24,
+    "rows": 16,
+    "meters": 1.5,
+    "extentMeters": [
+      6000,
+      5000
+    ]
+  },
+  "objects": [
+    {
+      "kind": "ground",
+      "terrain": "road",
+      "id": "south-alley",
+      "points": [
+        [
+          3140,
+          2831
+        ],
+        [
+          3197,
+          2831
+        ],
+        [
+          3197,
+          2836
+        ],
+        [
+          3140,
+          2836
+        ]
+      ],
+      "texture": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727"
+    },
+    {
+      "id": "south-market-house-1-hall",
+      "label": "堂屋青砖地",
+      "kind": "ground",
+      "terrain": "slab",
+      "texture": "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "points": [
+        [
+          3166,
+          2820
+        ],
+        [
+          3178,
+          2820
+        ],
+        [
+          3178,
+          2830
+        ],
+        [
+          3166,
+          2830
+        ]
+      ],
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-1-roof",
+      "label": "灰青瓦屋顶",
+      "kind": "ground",
+      "terrain": "roof",
+      "texture": "img-0c95343df6b2a7cee9a7a8cdb4661967c01a670df9022d68506429c0c9b446b3",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "points": [
+        [
+          3166,
+          2820
+        ],
+        [
+          3178,
+          2820
+        ],
+        [
+          3178,
+          2830
+        ],
+        [
+          3166,
+          2830
+        ]
+      ],
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-1-north",
+      "label": "北墙",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 1,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3166,
+        2820.5
+      ],
+      "end": [
+        3178,
+        2820.5
+      ],
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-1-west",
+      "label": "临巷西墙",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 0.9,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3166.45,
+        2821
+      ],
+      "end": [
+        3166.45,
+        2829.1
+      ],
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-1-east",
+      "label": "东墙",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 0.9,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3177.55,
+        2821
+      ],
+      "end": [
+        3177.55,
+        2829.1
+      ],
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-1-south",
+      "label": "临街南墙",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 0.9,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3166,
+        2829.55
+      ],
+      "end": [
+        3178,
+        2829.55
+      ],
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-1-partition",
+      "label": "卧榻隔扇",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 0.25,
+      "texture": "img-71b6666abd50669da7776328bed6b0f926015f5f0b38cd113003a30a344ccc38",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "start": [
+        3173.45,
+        2821
+      ],
+      "end": [
+        3173.45,
+        2824.3
+      ],
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-1-altar",
+      "label": "漆画屏风供桌",
+      "kind": "ground",
+      "terrain": "prop",
+      "textureMode": "contain",
+      "texture": "img-3566200b9c9572a6ee9513583193d2dc7b552acf78d7d08e22cec1a237ca3c81",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-1-east-house",
+      "points": [
+        [
+          3169.4,
+          2821.25
+        ],
+        [
+          3172.4,
+          2821.25
+        ],
+        [
+          3172.4,
+          2822.45
+        ],
+        [
+          3169.4,
+          2822.45
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-1-bed",
+      "label": "雕花拔步床",
+      "kind": "ground",
+      "terrain": "prop",
+      "textureMode": "contain",
+      "texture": "img-13392f0400b3b6d7169d8b55b2ba719e458f8c1544618af9afc3a5b7acf75499",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-1-east-house",
+      "points": [
+        [
+          3173.8,
+          2821.575
+        ],
+        [
+          3176.8,
+          2821.575
+        ],
+        [
+          3176.8,
+          2823.825
+        ],
+        [
+          3173.8,
+          2823.825
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-1-wardrobe",
+      "label": "衣柜与博古架",
+      "kind": "ground",
+      "terrain": "prop",
+      "textureMode": "contain",
+      "texture": "img-4dcbd98cda46bf3449e09989f9d007c31f327ebd8971f27f68404761df788bbb",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-1-east-house",
+      "points": [
+        [
+          3167.05,
+          2824.95
+        ],
+        [
+          3169.65,
+          2824.95
+        ],
+        [
+          3169.65,
+          2826.25
+        ],
+        [
+          3167.05,
+          2826.25
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-1-mat",
+      "label": "圆编草席",
+      "kind": "ground",
+      "terrain": "prop",
+      "textureMode": "contain",
+      "texture": "img-082989838ec385833eb1e5042be3677536aa721754acb668d258dea1ed0f201f",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-1-east-house",
+      "points": [
+        [
+          3169.4,
+          2824.15
+        ],
+        [
+          3172.6,
+          2824.15
+        ],
+        [
+          3172.6,
+          2827.35
+        ],
+        [
+          3169.4,
+          2827.35
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-1-table",
+      "label": "八仙桌与四凳",
+      "kind": "ground",
+      "terrain": "table",
+      "textureMode": "contain",
+      "texture": "img-ef3a4c169bea12344bc7a0a4539a9e08e167fdaf77ae28c02d8070d01b4a514c",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-1-east-house",
+      "points": [
+        [
+          3169.8,
+          2824.55
+        ],
+        [
+          3172.2,
+          2824.55
+        ],
+        [
+          3172.2,
+          2826.95
+        ],
+        [
+          3169.8,
+          2826.95
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-1-lantern",
+      "label": "门廊宫灯",
+      "kind": "light",
+      "preset": "lamp",
+      "bright": 3,
+      "dim": 6,
+      "mountHeight": 1.4,
+      "size": 1.2,
+      "color": "#ffd27f",
+      "lit": true,
+      "texture": "img-d48f923ba488c2144c228184d87cf8ec5c260fa21c9385cf18c16b1106ab7c4a",
+      "alternate": "img-c800bc8c93dfe0e31b90365827a84382ef3e5a5349844fbfae55a0b6cddeb6ce",
+      "buildingId": "south-market-house-1-east-house",
+      "at": [
+        3168.1,
+        2827.6
+      ]
+    },
+    {
+      "id": "south-market-house-1-coals",
+      "label": "铜炭盆",
+      "kind": "light",
+      "preset": "campfire",
+      "bright": 3,
+      "dim": 6,
+      "mountHeight": 0.4,
+      "size": 1.5,
+      "color": "#ff9d4a",
+      "lit": true,
+      "texture": "img-f40d717130cd92bc6f373aa51f5c086b2cfdd338430205ae96e78a8f928bf8f4",
+      "alternate": "img-f56ef2d4fe3c25bdc648bd1f5d40d005d18e410eba1807838aab8a298900e068",
+      "buildingId": "south-market-house-1-east-house",
+      "at": [
+        3174.8,
+        2827.5
+      ]
+    },
+    {
+      "id": "south-market-house-1-gate",
+      "label": "堂屋正门",
+      "kind": "door",
+      "open": false,
+      "width": 2.76,
+      "texture": "img-43ddabd42d63451b97b438cc1ec05655b87a4e45d183d577f3ca221b685ecdac",
+      "alternate": "img-62802fa65ab60b9d481ccdeece64519691fa918ae6ff98f32b337e0cbd518b7d",
+      "leaf": "img-91a3683f99d16231c63dc178972914bcdfdcfe7338e75cd93e8d6fe0f832dd80",
+      "wallId": "south-market-house-1-south",
+      "offset": 6,
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-1-lattice",
+      "label": "临巷花格窗",
+      "kind": "window",
+      "open": true,
+      "width": 2.4,
+      "texture": "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+      "alternate": "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+      "wallId": "south-market-house-1-west",
+      "offset": 5.8,
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-1-shutter",
+      "label": "南向支摘窗",
+      "kind": "window",
+      "open": true,
+      "width": 2.2,
+      "texture": "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+      "alternate": "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+      "wallId": "south-market-house-1-south",
+      "offset": 3,
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "south-market-house-2-hall",
+      "label": "堂屋青砖地",
+      "kind": "ground",
+      "terrain": "slab",
+      "texture": "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "points": [
+        [
+          3182,
+          2820
+        ],
+        [
+          3194,
+          2820
+        ],
+        [
+          3194,
+          2830
+        ],
+        [
+          3182,
+          2830
+        ]
+      ],
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-market-house-2-roof",
+      "label": "灰青瓦屋顶",
+      "kind": "ground",
+      "terrain": "roof",
+      "texture": "img-0c95343df6b2a7cee9a7a8cdb4661967c01a670df9022d68506429c0c9b446b3",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "points": [
+        [
+          3182,
+          2820
+        ],
+        [
+          3194,
+          2820
+        ],
+        [
+          3194,
+          2830
+        ],
+        [
+          3182,
+          2830
+        ]
+      ],
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-market-house-2-north",
+      "label": "北墙",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 1,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3182,
+        2820.5
+      ],
+      "end": [
+        3194,
+        2820.5
+      ],
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-market-house-2-west",
+      "label": "临巷西墙",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 0.9,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3182.45,
+        2821
+      ],
+      "end": [
+        3182.45,
+        2829.1
+      ],
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-market-house-2-east",
+      "label": "东墙",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 0.9,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3193.55,
+        2821
+      ],
+      "end": [
+        3193.55,
+        2829.1
+      ],
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-market-house-2-south",
+      "label": "临街南墙",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 0.9,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3182,
+        2829.55
+      ],
+      "end": [
+        3194,
+        2829.55
+      ],
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-market-house-2-partition",
+      "label": "卧榻隔扇",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 0.25,
+      "texture": "img-71b6666abd50669da7776328bed6b0f926015f5f0b38cd113003a30a344ccc38",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "start": [
+        3189.45,
+        2821
+      ],
+      "end": [
+        3189.45,
+        2824.3
+      ],
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-market-house-2-altar",
+      "label": "漆画屏风供桌",
+      "kind": "ground",
+      "terrain": "prop",
+      "textureMode": "contain",
+      "texture": "img-3566200b9c9572a6ee9513583193d2dc7b552acf78d7d08e22cec1a237ca3c81",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-2-east-house",
+      "points": [
+        [
+          3185.4,
+          2821.25
+        ],
+        [
+          3188.4,
+          2821.25
+        ],
+        [
+          3188.4,
+          2822.45
+        ],
+        [
+          3185.4,
+          2822.45
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-2-bed",
+      "label": "雕花拔步床",
+      "kind": "ground",
+      "terrain": "prop",
+      "textureMode": "contain",
+      "texture": "img-13392f0400b3b6d7169d8b55b2ba719e458f8c1544618af9afc3a5b7acf75499",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-2-east-house",
+      "points": [
+        [
+          3189.8,
+          2821.575
+        ],
+        [
+          3192.8,
+          2821.575
+        ],
+        [
+          3192.8,
+          2823.825
+        ],
+        [
+          3189.8,
+          2823.825
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-2-wardrobe",
+      "label": "衣柜与博古架",
+      "kind": "ground",
+      "terrain": "prop",
+      "textureMode": "contain",
+      "texture": "img-4dcbd98cda46bf3449e09989f9d007c31f327ebd8971f27f68404761df788bbb",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-2-east-house",
+      "points": [
+        [
+          3183.05,
+          2822.95
+        ],
+        [
+          3185.65,
+          2822.95
+        ],
+        [
+          3185.65,
+          2824.25
+        ],
+        [
+          3183.05,
+          2824.25
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-2-mat",
+      "label": "圆编草席",
+      "kind": "ground",
+      "terrain": "prop",
+      "textureMode": "contain",
+      "texture": "img-082989838ec385833eb1e5042be3677536aa721754acb668d258dea1ed0f201f",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-2-east-house",
+      "points": [
+        [
+          3185.4,
+          2824.15
+        ],
+        [
+          3188.6,
+          2824.15
+        ],
+        [
+          3188.6,
+          2827.35
+        ],
+        [
+          3185.4,
+          2827.35
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-2-table",
+      "label": "八仙桌与四凳",
+      "kind": "ground",
+      "terrain": "table",
+      "textureMode": "contain",
+      "texture": "img-ef3a4c169bea12344bc7a0a4539a9e08e167fdaf77ae28c02d8070d01b4a514c",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "buildingId": "south-market-house-2-east-house",
+      "points": [
+        [
+          3185.8,
+          2824.55
+        ],
+        [
+          3188.2,
+          2824.55
+        ],
+        [
+          3188.2,
+          2826.95
+        ],
+        [
+          3185.8,
+          2826.95
+        ]
+      ]
+    },
+    {
+      "id": "south-market-house-2-lantern",
+      "label": "门廊宫灯",
+      "kind": "light",
+      "preset": "lamp",
+      "bright": 3,
+      "dim": 6,
+      "mountHeight": 1.4,
+      "size": 1.2,
+      "color": "#ffd27f",
+      "lit": true,
+      "texture": "img-d48f923ba488c2144c228184d87cf8ec5c260fa21c9385cf18c16b1106ab7c4a",
+      "alternate": "img-c800bc8c93dfe0e31b90365827a84382ef3e5a5349844fbfae55a0b6cddeb6ce",
+      "buildingId": "south-market-house-2-east-house",
+      "at": [
+        3184.1,
+        2827.6
+      ]
+    },
+    {
+      "id": "south-market-house-2-coals",
+      "label": "铜炭盆",
+      "kind": "light",
+      "preset": "campfire",
+      "bright": 3,
+      "dim": 6,
+      "mountHeight": 0.4,
+      "size": 1.5,
+      "color": "#ff9d4a",
+      "lit": true,
+      "texture": "img-f40d717130cd92bc6f373aa51f5c086b2cfdd338430205ae96e78a8f928bf8f4",
+      "alternate": "img-f56ef2d4fe3c25bdc648bd1f5d40d005d18e410eba1807838aab8a298900e068",
+      "buildingId": "south-market-house-2-east-house",
+      "at": [
+        3190.8,
+        2827.5
+      ]
+    },
+    {
+      "id": "south-market-house-2-gate",
+      "label": "堂屋正门",
+      "kind": "door",
+      "open": false,
+      "width": 2.76,
+      "texture": "img-43ddabd42d63451b97b438cc1ec05655b87a4e45d183d577f3ca221b685ecdac",
+      "alternate": "img-62802fa65ab60b9d481ccdeece64519691fa918ae6ff98f32b337e0cbd518b7d",
+      "leaf": "img-91a3683f99d16231c63dc178972914bcdfdcfe7338e75cd93e8d6fe0f832dd80",
+      "wallId": "south-market-house-2-south",
+      "offset": 6,
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-market-house-2-lattice",
+      "label": "临巷花格窗",
+      "kind": "window",
+      "open": true,
+      "width": 2.4,
+      "texture": "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+      "alternate": "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+      "wallId": "south-market-house-2-west",
+      "offset": 5.8,
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-market-house-2-shutter",
+      "label": "南向支摘窗",
+      "kind": "window",
+      "open": true,
+      "width": 2.2,
+      "texture": "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+      "alternate": "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+      "wallId": "south-market-house-2-south",
+      "offset": 3,
+      "buildingId": "south-market-house-2-east-house"
+    },
+    {
+      "id": "south-west",
+      "label": "south-west",
+      "kind": "door",
+      "open": false,
+      "width": 2.1,
+      "texture": "img-43ddabd42d63451b97b438cc1ec05655b87a4e45d183d577f3ca221b685ecdac",
+      "alternate": "img-62802fa65ab60b9d481ccdeece64519691fa918ae6ff98f32b337e0cbd518b7d",
+      "leaf": "img-91a3683f99d16231c63dc178972914bcdfdcfe7338e75cd93e8d6fe0f832dd80",
+      "wallId": "south-market-house-1-west",
+      "offset": 2.75,
+      "buildingId": "south-market-house-1-east-house"
+    },
+    {
+      "id": "tea-floor",
+      "label": "堂屋青砖地",
+      "kind": "ground",
+      "terrain": "slab",
+      "texture": "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "points": [
+        [
+          3148,
+          2820
+        ],
+        [
+          3159,
+          2820
+        ],
+        [
+          3159,
+          2830
+        ],
+        [
+          3148,
+          2830
+        ]
+      ],
+      "buildingId": "teahouse"
+    },
+    {
+      "id": "tea-roof",
+      "label": "灰青瓦屋顶",
+      "kind": "ground",
+      "terrain": "roof",
+      "texture": "img-0c95343df6b2a7cee9a7a8cdb4661967c01a670df9022d68506429c0c9b446b3",
+      "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "points": [
+        [
+          3148,
+          2820
+        ],
+        [
+          3159,
+          2820
+        ],
+        [
+          3159,
+          2830
+        ],
+        [
+          3148,
+          2830
+        ]
+      ],
+      "buildingId": "teahouse"
+    },
+    {
+      "id": "tea-north",
+      "label": "tea-north",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 1,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3148,
+        2820.5
+      ],
+      "end": [
+        3159,
+        2820.5
+      ],
+      "buildingId": "teahouse"
+    },
+    {
+      "id": "tea-west",
+      "label": "tea-west",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 0.9,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3148.45,
+        2821
+      ],
+      "end": [
+        3148.45,
+        2829.1
+      ],
+      "buildingId": "teahouse"
+    },
+    {
+      "id": "tea-east",
+      "label": "tea-east",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 0.9,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3158.55,
+        2821
+      ],
+      "end": [
+        3158.55,
+        2829.1
+      ],
+      "buildingId": "teahouse"
+    },
+    {
+      "id": "tea-south",
+      "label": "tea-south",
+      "kind": "wall",
+      "material": "brick",
+      "thickness": 0.9,
+      "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "start": [
+        3148,
+        2829.55
+      ],
+      "end": [
+        3159,
+        2829.55
+      ],
+      "buildingId": "teahouse"
+    },
+    {
+      "id": "tea-gate",
+      "label": "tea-gate",
+      "kind": "door",
+      "open": true,
+      "width": 2.56,
+      "texture": "img-43ddabd42d63451b97b438cc1ec05655b87a4e45d183d577f3ca221b685ecdac",
+      "alternate": "img-62802fa65ab60b9d481ccdeece64519691fa918ae6ff98f32b337e0cbd518b7d",
+      "leaf": "img-91a3683f99d16231c63dc178972914bcdfdcfe7338e75cd93e8d6fe0f832dd80",
+      "wallId": "tea-south",
+      "offset": 5.5,
+      "buildingId": "teahouse"
+    },
+    {
+      "id": "tea-window",
+      "label": "tea-window",
+      "kind": "window",
+      "open": true,
+      "width": 2.3,
+      "texture": "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+      "alternate": "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+      "wallId": "tea-south",
+      "offset": 8.35,
+      "buildingId": "teahouse"
+    },
+    {
+      "id": "tea-east-window",
+      "label": "tea-east-window",
+      "kind": "window",
+      "open": true,
+      "width": 2.6,
+      "texture": "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+      "alternate": "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+      "wallId": "tea-east",
+      "offset": 4.5,
+      "buildingId": "teahouse"
+    },
+    {
+      "kind": "light",
+      "id": "tea-house-lantern-light",
+      "at": [
+        3157,
+        2821.8
+      ],
+      "preset": "lamp",
+      "bright": 3,
+      "dim": 6,
+      "color": "#ffd27f",
+      "lit": true,
+      "label": "西茶肆宫灯架"
+    },
+    {
+      "kind": "light",
+      "id": "tea-house-brazier-light",
+      "at": [
+        3156.9,
+        2827.8
+      ],
+      "preset": "lamp",
+      "bright": 3,
+      "dim": 6,
+      "color": "#ff9d4a",
+      "lit": true,
+      "label": "西茶肆铜炭盆"
+    },
+    {
+      "kind": "light",
+      "id": "street-lantern-west",
+      "at": [
+        3159.9,
+        2830.8
+      ],
+      "preset": "lamp",
+      "bright": 9,
+      "dim": 18,
+      "color": "#ffd98a",
+      "lit": true,
+      "label": "青石主街西宫灯"
+    },
+    {
+      "kind": "light",
+      "id": "street-lantern-east",
+      "at": [
+        3165.4,
+        2830.8
+      ],
+      "preset": "lamp",
+      "bright": 9,
+      "dim": 18,
+      "color": "#ffd98a",
+      "lit": true,
+      "label": "青石主街东宫灯"
+    },
+    {
+      "id": "tea-prop-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "texture": "img-ee9b40b70ed72dbd640cf9f0cf305551fc0856ab1c5e9cb313d0a8122b3b66bd",
+      "label": "l4_song_tea_counter.webp",
+      "textureMode": "contain",
+      "tileAngle": 0,
+      "points": [
+        [
+          3149.6,
+          2821.05
+        ],
+        [
+          3153.35,
+          2821.05
+        ],
+        [
+          3153.35,
+          2822.55
+        ],
+        [
+          3149.6,
+          2822.55
+        ]
+      ]
+    },
+    {
+      "id": "tea-prop-2",
+      "kind": "ground",
+      "terrain": "prop",
+      "texture": "img-c003e0fe737f127fe6c4bd591bd966b176f6f26aaae906b0aa5d2d1ec76ee0e5",
+      "label": "l4_song_lantern_stand.webp",
+      "textureMode": "contain",
+      "tileAngle": 0,
+      "points": [
+        [
+          3156.4,
+          2821.2
+        ],
+        [
+          3157.6,
+          2821.2
+        ],
+        [
+          3157.6,
+          2822.3999999999996
+        ],
+        [
+          3156.4,
+          2822.3999999999996
+        ]
+      ]
+    },
+    {
+      "id": "tea-prop-3",
+      "kind": "ground",
+      "terrain": "prop",
+      "texture": "img-ef3a4c169bea12344bc7a0a4539a9e08e167fdaf77ae28c02d8070d01b4a514c",
+      "label": "song-baxian-table.webp",
+      "textureMode": "contain",
+      "tileAngle": 0,
+      "points": [
+        [
+          3149.95,
+          2826
+        ],
+        [
+          3152.0499999999997,
+          2826
+        ],
+        [
+          3152.0499999999997,
+          2828.1
+        ],
+        [
+          3149.95,
+          2828.1
+        ]
+      ]
+    },
+    {
+      "id": "tea-prop-4",
+      "kind": "ground",
+      "terrain": "prop",
+      "texture": "img-8e3c516a811c3a60a56de08c7c09cc087e4446a4bb5b94c1d5ea1eee0f69822b",
+      "label": "l4_song_brazier_bronze.webp",
+      "textureMode": "contain",
+      "tileAngle": 0,
+      "points": [
+        [
+          3156.15,
+          2827.05
+        ],
+        [
+          3157.65,
+          2827.05
+        ],
+        [
+          3157.65,
+          2828.55
+        ],
+        [
+          3156.15,
+          2828.55
+        ]
+      ]
+    },
+    {
+      "id": "tea-prop-5",
+      "kind": "ground",
+      "terrain": "prop",
+      "texture": "img-c003e0fe737f127fe6c4bd591bd966b176f6f26aaae906b0aa5d2d1ec76ee0e5",
+      "label": "l4_song_lantern_stand.webp",
+      "textureMode": "contain",
+      "tileAngle": 0,
+      "points": [
+        [
+          3159.3,
+          2830.2
+        ],
+        [
+          3160.5,
+          2830.2
+        ],
+        [
+          3160.5,
+          2831.3999999999996
+        ],
+        [
+          3159.3,
+          2831.3999999999996
+        ]
+      ]
+    },
+    {
+      "id": "tea-prop-6",
+      "kind": "ground",
+      "terrain": "prop",
+      "texture": "img-c003e0fe737f127fe6c4bd591bd966b176f6f26aaae906b0aa5d2d1ec76ee0e5",
+      "label": "l4_song_lantern_stand.webp",
+      "textureMode": "contain",
+      "tileAngle": 0,
+      "points": [
+        [
+          3164.8,
+          2830.2
+        ],
+        [
+          3166,
+          2830.2
+        ],
+        [
+          3166,
+          2831.3999999999996
+        ],
+        [
+          3164.8,
+          2831.3999999999996
+        ]
+      ]
+    },
+    {
+      "id": "tea-prop-7",
+      "kind": "ground",
+      "terrain": "prop",
+      "texture": "img-8c5b33b8e6f68162e702cf0e37350bf42253302c1e6322e845caac466d8464d7",
+      "label": "stall-01.webp",
+      "textureMode": "contain",
+      "tileAngle": 0,
+      "points": [
+        [
+          3148.5,
+          2836
+        ],
+        [
+          3151.9,
+          2836
+        ],
+        [
+          3151.9,
+          2838.4
+        ],
+        [
+          3148.5,
+          2838.4
+        ]
+      ]
+    },
+    {
+      "id": "tea-prop-8",
+      "kind": "ground",
+      "terrain": "prop",
+      "texture": "img-307b47927df8b0568c8f71c3caee58732420664562fb508bfc689f89378d7bea",
+      "label": "stall-02.webp",
+      "textureMode": "contain",
+      "tileAngle": 0,
+      "points": [
+        [
+          3152.8,
+          2836.1
+        ],
+        [
+          3156.2000000000003,
+          2836.1
+        ],
+        [
+          3156.2000000000003,
+          2838.5
+        ],
+        [
+          3152.8,
+          2838.5
+        ]
+      ]
+    },
+    {
+      "id": "tea-prop-9",
+      "kind": "ground",
+      "terrain": "prop",
+      "texture": "img-6cb82001e1d84044f631d74b233b6532a58432427a0ea07998ab23278e09dd8c",
+      "label": "stall-03.webp",
+      "textureMode": "contain",
+      "tileAngle": 0,
+      "points": [
+        [
+          3169.5,
+          2836
+        ],
+        [
+          3172.9,
+          2836
+        ],
+        [
+          3172.9,
+          2838.4
+        ],
+        [
+          3169.5,
+          2838.4
+        ]
+      ]
+    }
+  ],
+  "theme": "song-east",
+  "softEdges": true,
+  "images": [
+    {
+      "id": "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+      "key": "se-l2-song-interior-brick-floor",
+      "label": "北宋民宅青砖方地"
+    },
+    {
+      "id": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+      "key": "l1-grey-tile",
+      "label": "青瓦民居 · 筒瓦、瓦当和木椽碎片"
+    },
+    {
+      "id": "img-0c95343df6b2a7cee9a7a8cdb4661967c01a670df9022d68506429c0c9b446b3",
+      "key": "se-l4-song-roof-grey-tile-cutout",
+      "label": "北宋灰青瓦屋顶"
+    },
+    {
+      "id": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+      "key": "kit-slate",
+      "label": "灰青城砖"
+    },
+    {
+      "id": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+      "key": "l1-rampart",
+      "label": "青砖城防 · 青灰长砖和灰浆碎块"
+    },
+    {
+      "id": "img-43ddabd42d63451b97b438cc1ec05655b87a4e45d183d577f3ca221b685ecdac",
+      "key": "kit-song-door",
+      "label": "朱漆双扇门"
+    },
+    {
+      "id": "img-62802fa65ab60b9d481ccdeece64519691fa918ae6ff98f32b337e0cbd518b7d",
+      "key": "kit-song-sill",
+      "label": "朱漆门槛"
+    },
+    {
+      "id": "img-91a3683f99d16231c63dc178972914bcdfdcfe7338e75cd93e8d6fe0f832dd80",
+      "key": "kit-song-leaf",
+      "label": "朱漆单侧门扇"
+    },
+    {
+      "id": "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+      "key": "kit-song-shutters",
+      "label": "朱漆窗板"
+    },
+    {
+      "id": "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+      "key": "kit-song-glass",
+      "label": "朱漆格窗"
+    },
+    {
+      "id": "img-71b6666abd50669da7776328bed6b0f926015f5f0b38cd113003a30a344ccc38",
+      "key": "kit-beam",
+      "label": "朱漆铜箍梁"
+    },
+    {
+      "id": "img-3566200b9c9572a6ee9513583193d2dc7b552acf78d7d08e22cec1a237ca3c81",
+      "key": "se-l4-song-screen-altar",
+      "label": "北宋漆画屏风与供桌"
+    },
+    {
+      "id": "img-13392f0400b3b6d7169d8b55b2ba719e458f8c1544618af9afc3a5b7acf75499",
+      "key": "se-l4-song-bed-carved",
+      "label": "北宋雕花红木拔步床"
+    },
+    {
+      "id": "img-4dcbd98cda46bf3449e09989f9d007c31f327ebd8971f27f68404761df788bbb",
+      "key": "se-l4-song-wardrobe-bookshelf",
+      "label": "宋式暗红木衣柜与博古书架组合"
+    },
+    {
+      "id": "img-082989838ec385833eb1e5042be3677536aa721754acb668d258dea1ed0f201f",
+      "key": "se-l4-song-woven-mat-round",
+      "label": "宋代素雅圆形编织草席地毯"
+    },
+    {
+      "id": "img-ef3a4c169bea12344bc7a0a4539a9e08e167fdaf77ae28c02d8070d01b4a514c",
+      "key": "se-l4-song-baxian-table",
+      "label": "北宋红木八仙桌与四凳"
+    },
+    {
+      "id": "img-d48f923ba488c2144c228184d87cf8ec5c260fa21c9385cf18c16b1106ab7c4a",
+      "key": "kit-palace",
+      "label": "朱木宫灯 · 点亮"
+    },
+    {
+      "id": "img-c800bc8c93dfe0e31b90365827a84382ef3e5a5349844fbfae55a0b6cddeb6ce",
+      "key": "kit-palace-off",
+      "label": "朱木宫灯 · 熄灭"
+    },
+    {
+      "id": "img-f40d717130cd92bc6f373aa51f5c086b2cfdd338430205ae96e78a8f928bf8f4",
+      "key": "kit-coals",
+      "label": "赤铜炭盆 · 点亮"
+    },
+    {
+      "id": "img-f56ef2d4fe3c25bdc648bd1f5d40d005d18e410eba1807838aab8a298900e068",
+      "key": "kit-coals-off",
+      "label": "赤铜炭盆 · 熄灭"
+    },
+    {
+      "id": "img-ee9b40b70ed72dbd640cf9f0cf305551fc0856ab1c5e9cb313d0a8122b3b66bd",
+      "key": "se-l4-song-tea-counter",
+      "label": "l4_song_tea_counter.webp"
+    },
+    {
+      "id": "img-c003e0fe737f127fe6c4bd591bd966b176f6f26aaae906b0aa5d2d1ec76ee0e5",
+      "key": "se-l4-song-lantern-stand",
+      "label": "l4_song_lantern_stand.webp"
+    },
+    {
+      "id": "img-8e3c516a811c3a60a56de08c7c09cc087e4446a4bb5b94c1d5ea1eee0f69822b",
+      "key": "se-l4-song-brazier-bronze",
+      "label": "l4_song_brazier_bronze.webp"
+    },
+    {
+      "id": "img-8c5b33b8e6f68162e702cf0e37350bf42253302c1e6322e845caac466d8464d7",
+      "key": "stall-01-8c5b33b8e6",
+      "label": "stall-01.webp"
+    },
+    {
+      "id": "img-307b47927df8b0568c8f71c3caee58732420664562fb508bfc689f89378d7bea",
+      "key": "stall-02-307b47927d",
+      "label": "stall-02.webp"
+    },
+    {
+      "id": "img-6cb82001e1d84044f631d74b233b6532a58432427a0ea07998ab23278e09dd8c",
+      "key": "stall-03-6cb82001e1",
+      "label": "stall-03.webp"
+    },
+    {
+      "id": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "key": "L2-02",
+      "label": "坊市路面"
+    }
+  ],
+  "blueprints": [
+    {
+      "id": "lanzhou-east-house",
+      "name": "兰州东院",
+      "version": 1,
+      "objects": [
+        {
+          "id": "hall",
+          "label": "堂屋青砖地",
+          "kind": "ground",
+          "terrain": "slab",
+          "texture": "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+          "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              12,
+              10
+            ],
+            [
+              0,
+              10
+            ]
+          ],
+          "buildingId": "east-house"
+        },
+        {
+          "id": "roof",
+          "label": "灰青瓦屋顶",
+          "kind": "ground",
+          "terrain": "roof",
+          "texture": "img-0c95343df6b2a7cee9a7a8cdb4661967c01a670df9022d68506429c0c9b446b3",
+          "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              12,
+              10
+            ],
+            [
+              0,
+              10
+            ]
+          ],
+          "buildingId": "east-house"
+        },
+        {
+          "id": "north",
+          "label": "北墙",
+          "kind": "wall",
+          "material": "brick",
+          "thickness": 1,
+          "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+          "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+          "start": [
+            0,
+            0.5
+          ],
+          "end": [
+            12,
+            0.5
+          ],
+          "buildingId": "east-house"
+        },
+        {
+          "id": "west",
+          "label": "临巷西墙",
+          "kind": "wall",
+          "material": "brick",
+          "thickness": 0.9,
+          "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+          "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+          "start": [
+            0.45,
+            1
+          ],
+          "end": [
+            0.45,
+            9.1
+          ],
+          "buildingId": "east-house"
+        },
+        {
+          "id": "east",
+          "label": "东墙",
+          "kind": "wall",
+          "material": "brick",
+          "thickness": 0.9,
+          "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+          "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+          "start": [
+            11.55,
+            1
+          ],
+          "end": [
+            11.55,
+            9.1
+          ],
+          "buildingId": "east-house"
+        },
+        {
+          "id": "south",
+          "label": "临街南墙",
+          "kind": "wall",
+          "material": "brick",
+          "thickness": 0.9,
+          "texture": "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+          "ruin": "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+          "start": [
+            0,
+            9.55
+          ],
+          "end": [
+            12,
+            9.55
+          ],
+          "buildingId": "east-house"
+        },
+        {
+          "id": "partition",
+          "label": "卧榻隔扇",
+          "kind": "wall",
+          "material": "wood",
+          "thickness": 0.25,
+          "texture": "img-71b6666abd50669da7776328bed6b0f926015f5f0b38cd113003a30a344ccc38",
+          "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+          "start": [
+            7.45,
+            1
+          ],
+          "end": [
+            7.45,
+            4.3
+          ],
+          "buildingId": "east-house"
+        },
+        {
+          "id": "altar",
+          "label": "漆画屏风供桌",
+          "kind": "ground",
+          "terrain": "prop",
+          "textureMode": "contain",
+          "texture": "img-3566200b9c9572a6ee9513583193d2dc7b552acf78d7d08e22cec1a237ca3c81",
+          "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+          "buildingId": "east-house",
+          "points": [
+            [
+              3.4,
+              1.25
+            ],
+            [
+              6.4,
+              1.25
+            ],
+            [
+              6.4,
+              2.45
+            ],
+            [
+              3.4,
+              2.45
+            ]
+          ]
+        },
+        {
+          "id": "bed",
+          "label": "雕花拔步床",
+          "kind": "ground",
+          "terrain": "prop",
+          "textureMode": "contain",
+          "texture": "img-13392f0400b3b6d7169d8b55b2ba719e458f8c1544618af9afc3a5b7acf75499",
+          "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+          "buildingId": "east-house",
+          "points": [
+            [
+              7.8,
+              1.575
+            ],
+            [
+              10.8,
+              1.575
+            ],
+            [
+              10.8,
+              3.825
+            ],
+            [
+              7.8,
+              3.825
+            ]
+          ]
+        },
+        {
+          "id": "wardrobe",
+          "label": "衣柜与博古架",
+          "kind": "ground",
+          "terrain": "prop",
+          "textureMode": "contain",
+          "texture": "img-4dcbd98cda46bf3449e09989f9d007c31f327ebd8971f27f68404761df788bbb",
+          "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+          "buildingId": "east-house",
+          "points": [
+            [
+              1.05,
+              2.95
+            ],
+            [
+              3.65,
+              2.95
+            ],
+            [
+              3.65,
+              4.25
+            ],
+            [
+              1.05,
+              4.25
+            ]
+          ]
+        },
+        {
+          "id": "mat",
+          "label": "圆编草席",
+          "kind": "ground",
+          "terrain": "prop",
+          "textureMode": "contain",
+          "texture": "img-082989838ec385833eb1e5042be3677536aa721754acb668d258dea1ed0f201f",
+          "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+          "buildingId": "east-house",
+          "points": [
+            [
+              3.4,
+              4.15
+            ],
+            [
+              6.6,
+              4.15
+            ],
+            [
+              6.6,
+              7.35
+            ],
+            [
+              3.4,
+              7.35
+            ]
+          ]
+        },
+        {
+          "id": "table",
+          "label": "八仙桌与四凳",
+          "kind": "ground",
+          "terrain": "table",
+          "textureMode": "contain",
+          "texture": "img-ef3a4c169bea12344bc7a0a4539a9e08e167fdaf77ae28c02d8070d01b4a514c",
+          "ruin": "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+          "buildingId": "east-house",
+          "points": [
+            [
+              3.8,
+              4.55
+            ],
+            [
+              6.2,
+              4.55
+            ],
+            [
+              6.2,
+              6.95
+            ],
+            [
+              3.8,
+              6.95
+            ]
+          ]
+        },
+        {
+          "id": "lantern",
+          "label": "门廊宫灯",
+          "kind": "light",
+          "preset": "lamp",
+          "bright": 3,
+          "dim": 6,
+          "mountHeight": 1.4,
+          "size": 1.2,
+          "color": "#ffd27f",
+          "lit": true,
+          "texture": "img-d48f923ba488c2144c228184d87cf8ec5c260fa21c9385cf18c16b1106ab7c4a",
+          "alternate": "img-c800bc8c93dfe0e31b90365827a84382ef3e5a5349844fbfae55a0b6cddeb6ce",
+          "buildingId": "east-house",
+          "at": [
+            2.1,
+            7.6
+          ]
+        },
+        {
+          "id": "coals",
+          "label": "铜炭盆",
+          "kind": "light",
+          "preset": "campfire",
+          "bright": 3,
+          "dim": 6,
+          "mountHeight": 0.4,
+          "size": 1.5,
+          "color": "#ff9d4a",
+          "lit": true,
+          "texture": "img-f40d717130cd92bc6f373aa51f5c086b2cfdd338430205ae96e78a8f928bf8f4",
+          "alternate": "img-f56ef2d4fe3c25bdc648bd1f5d40d005d18e410eba1807838aab8a298900e068",
+          "buildingId": "east-house",
+          "at": [
+            8.8,
+            7.5
+          ]
+        },
+        {
+          "id": "gate",
+          "label": "堂屋正门",
+          "kind": "door",
+          "open": false,
+          "width": 2.76,
+          "texture": "img-43ddabd42d63451b97b438cc1ec05655b87a4e45d183d577f3ca221b685ecdac",
+          "alternate": "img-62802fa65ab60b9d481ccdeece64519691fa918ae6ff98f32b337e0cbd518b7d",
+          "leaf": "img-91a3683f99d16231c63dc178972914bcdfdcfe7338e75cd93e8d6fe0f832dd80",
+          "wallId": "south",
+          "offset": 6,
+          "buildingId": "east-house"
+        },
+        {
+          "id": "lattice",
+          "label": "临巷花格窗",
+          "kind": "window",
+          "open": true,
+          "width": 2.4,
+          "texture": "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+          "alternate": "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+          "wallId": "west",
+          "offset": 5.8,
+          "buildingId": "east-house"
+        },
+        {
+          "id": "shutter",
+          "label": "南向支摘窗",
+          "kind": "window",
+          "open": true,
+          "width": 2.2,
+          "texture": "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+          "alternate": "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+          "wallId": "south",
+          "offset": 3,
+          "buildingId": "east-house"
+        }
+      ],
+      "children": [],
+      "meters": 1.5,
+      "origin": [
+        21,
+        5
+      ],
+      "width": 12,
+      "height": 10,
+      "bounds": [
+        0,
+        0,
+        12,
+        10
+      ],
+      "tags": [
+        "宋代",
+        "民宅",
+        "南门"
+      ],
+      "floors": [
+        {
+          "id": "L4-1",
+          "n": 1,
+          "height": 3
+        }
+      ],
+      "connectors": [],
+      "entrance": [
+        6,
+        9.55
+      ],
+      "finishes": {},
+      "theme": "song-east",
+      "region": [
+        [
+          0,
+          0
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "backgrounds": [],
+      "dependencies": [
+        "img-082989838ec385833eb1e5042be3677536aa721754acb668d258dea1ed0f201f",
+        "img-0c95343df6b2a7cee9a7a8cdb4661967c01a670df9022d68506429c0c9b446b3",
+        "img-13392f0400b3b6d7169d8b55b2ba719e458f8c1544618af9afc3a5b7acf75499",
+        "img-2137c079388100ae135acbc3d54e84cb51678f9c091d7ad4973bd68cb4fb343d",
+        "img-3566200b9c9572a6ee9513583193d2dc7b552acf78d7d08e22cec1a237ca3c81",
+        "img-43ddabd42d63451b97b438cc1ec05655b87a4e45d183d577f3ca221b685ecdac",
+        "img-4dcbd98cda46bf3449e09989f9d007c31f327ebd8971f27f68404761df788bbb",
+        "img-540e947e1abe64fa83cb8eeb9cc12f418b2bc1206db0001133eae13460c3652f",
+        "img-62802fa65ab60b9d481ccdeece64519691fa918ae6ff98f32b337e0cbd518b7d",
+        "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+        "img-71b6666abd50669da7776328bed6b0f926015f5f0b38cd113003a30a344ccc38",
+        "img-816b24f11ea3318e9fb6d58ab5617528d9bb75c7310419907957e3a3378e7e98",
+        "img-91a3683f99d16231c63dc178972914bcdfdcfe7338e75cd93e8d6fe0f832dd80",
+        "img-c00a8a6cc030b35d48303fd655d39cad0f7eed8d2f790939e33b7f14d98bd2a9",
+        "img-c800bc8c93dfe0e31b90365827a84382ef3e5a5349844fbfae55a0b6cddeb6ce",
+        "img-d48f923ba488c2144c228184d87cf8ec5c260fa21c9385cf18c16b1106ab7c4a",
+        "img-dbad48804caa8b97d157cd95ad37135d9ad2709336280c7ffc770cdd3e314d6d",
+        "img-ef3a4c169bea12344bc7a0a4539a9e08e167fdaf77ae28c02d8070d01b4a514c",
+        "img-f40d717130cd92bc6f373aa51f5c086b2cfdd338430205ae96e78a8f928bf8f4",
+        "img-f56ef2d4fe3c25bdc648bd1f5d40d005d18e410eba1807838aab8a298900e068"
+      ],
+      "sampleKey": "6043ad973d647a8d8027250b2a3c7895d69be86fb6f0e3cacf1af9b2624b386c"
+    }
+  ],
+  "instances": [
+    {
+      "id": "south-market-house-1",
+      "name": "兰州东院 1",
+      "blueprintId": "lanzhou-east-house",
+      "version": 1,
+      "linked": true,
+      "pinned": false,
+      "anchor": [
+        3166,
+        2820
+      ],
+      "turn": 0,
+      "angle": 0,
+      "mirror": false,
+      "scale": 1,
+      "mapping": {
+        "hall": "south-market-house-1-hall",
+        "roof": "south-market-house-1-roof",
+        "north": "south-market-house-1-north",
+        "west": "south-market-house-1-west",
+        "east": "south-market-house-1-east",
+        "south": "south-market-house-1-south",
+        "partition": "south-market-house-1-partition",
+        "altar": "south-market-house-1-altar",
+        "bed": "south-market-house-1-bed",
+        "wardrobe": "south-market-house-1-wardrobe",
+        "mat": "south-market-house-1-mat",
+        "table": "south-market-house-1-table",
+        "lantern": "south-market-house-1-lantern",
+        "coals": "south-market-house-1-coals",
+        "gate": "south-market-house-1-gate",
+        "lattice": "south-market-house-1-lattice",
+        "shutter": "south-market-house-1-shutter"
+      },
+      "buildingIds": [
+        "south-market-house-1-east-house"
+      ],
+      "buildingMap": {
+        "east-house": "south-market-house-1-east-house"
+      },
+      "floorMap": {
+        "L4-1": "L4-1"
+      },
+      "pins": {},
+      "batchId": "south-market-house-1"
+    },
+    {
+      "id": "south-market-house-2",
+      "name": "兰州东院 1",
+      "blueprintId": "lanzhou-east-house",
+      "version": 1,
+      "linked": true,
+      "pinned": false,
+      "anchor": [
+        3182,
+        2820
+      ],
+      "turn": 0,
+      "angle": 0,
+      "mirror": false,
+      "scale": 1,
+      "mapping": {
+        "hall": "south-market-house-2-hall",
+        "roof": "south-market-house-2-roof",
+        "north": "south-market-house-2-north",
+        "west": "south-market-house-2-west",
+        "east": "south-market-house-2-east",
+        "south": "south-market-house-2-south",
+        "partition": "south-market-house-2-partition",
+        "altar": "south-market-house-2-altar",
+        "bed": "south-market-house-2-bed",
+        "wardrobe": "south-market-house-2-wardrobe",
+        "mat": "south-market-house-2-mat",
+        "table": "south-market-house-2-table",
+        "lantern": "south-market-house-2-lantern",
+        "coals": "south-market-house-2-coals",
+        "gate": "south-market-house-2-gate",
+        "lattice": "south-market-house-2-lattice",
+        "shutter": "south-market-house-2-shutter"
+      },
+      "buildingIds": [
+        "south-market-house-2-east-house"
+      ],
+      "buildingMap": {
+        "east-house": "south-market-house-2-east-house"
+      },
+      "floorMap": {
+        "L4-1": "L4-1"
+      },
+      "pins": {},
+      "batchId": "south-market-house-2"
+    }
+  ]
+}

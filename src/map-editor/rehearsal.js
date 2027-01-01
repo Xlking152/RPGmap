@@ -27,7 +27,7 @@ function assertValid(result) {
 // entry and the complete route to the landing before offering the button.
 function pitControl(map,scene,token,derived) {
   let rim;
-  const to=resolvePitMove(token,map,derived,point=>{rim=point});
+  const to=resolvePitMove(token,map,derived,point=>{rim=point},scene);
   if (!to) return;
   const climb=to.verticalAction==='pit-climb';
   const {x,y}=climb ? token : rim || token;
@@ -173,7 +173,7 @@ export async function rehearse(p,req,prepared) {
 
 export async function studioRequest({project,request}) {
   validateProject(project);
-  if (![1,5,10,20].includes(request.diameter ?? 1)) reject('不支持的棋子体型。');
+  if (![1,1.5,5,10,20].includes(request.diameter ?? 1)) reject('不支持的棋子体型。');
   if (request.action==='trial') return rehearse(project,request);
   if (request.action==='inspect') return inspectProject(project,request.diameter);
   const plan=planProject(project,request);

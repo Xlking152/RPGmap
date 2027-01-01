@@ -1,3 +1,4 @@
+import {viewMetrics} from './view-metrics.js';
 import { readConnectionState } from "../multiplayer/connection-state.js";
 import { designExportKey } from '../scene/design-references.js';
 import L from 'leaflet';
@@ -16,6 +17,7 @@ import {
   validateRuntimeState,
 } from './runtime-state.js';
 import { createMapPresentation } from '../render/map-presentation.js';
+import { followArtwork } from '../render/artwork-viewport.js';
 import { createMapGridRenderer, createMapViewportScheduler } from '../render/map-grid.js';
 import { createSceneRenderer } from '../render/scene-renderer.js';
 import { applyDocumentChanges, documentChangeSet } from '../documents/changes.js';
@@ -176,14 +178,23 @@ export function createRpgMapRuntime({
   const map = L.map(elements.map, {
     crs: L.CRS.Simple,
     minZoom: -4,
-    maxZoom: 5,
-    zoomSnap: 0.25,
+    maxZoom: 12,
+    zoomSnap: 0,
     zoomDelta: 0.5,
     wheelPxPerZoomLevel: 90,
     doubleClickZoom: false,
     attributionControl: false,
     preferCanvas: false,
   });
+
+  // Leaflet rounds the projected origin to an integer. At 500 m scale
+  // that loses up to 4 m per axis before the next wheel or touch event.
+  // Retain subpixel precision only for this Simple CRS map (never globally).
+  if (typeof map._getNewPixelOrigin === 'function' && typeof map._getMapPanePos === 'function') {
+    map._getNewPixelOrigin = function (center, zoom) {
+      return this.project(center, zoom).subtract(this.getSize().divideBy(2)).add(this._getMapPanePos());
+    };
+  }
 
   const paneSpecs = [
     ['basePane', 200, 'none'],
@@ -294,7 +305,8 @@ export function createRpgMapRuntime({
       return api.diagnostics?.enabled && mp?.connected && (mp.session?.role||mp.role)==='gm';
     },
   });
-  L.svgOverlay(baseSvg, baseBounds, { pane: 'basePane', interactive: false }).addTo(map);
+  const artwork = L.svgOverlay(baseSvg, baseBounds, { pane: 'basePane', interactive: false }).addTo(map);
+  followArtwork(map, artwork, baseSvg, mapPackage, baseBounds, L.latLngBounds);
   const mapPresentation = createMapPresentation({ map, baseSvg, mapPackage });
 
   function emit(type, detail) {
@@ -330,22 +342,37 @@ export function createRpgMapRuntime({
   }
 
   function gridSpacing() {
-    const zoom = map.getZoom();
-    if (mapPackage.gridMode === 'tactical') {
-      const cell = mapPackage.gridSizeMeters / mapPackage.metersPerUnit;
-      if (Number.isFinite(cell) && cell >= 0.01) {
-        const pixels = cell * map.options.crs.scale(zoom);
-        return cell * Math.max(1, 2 ** Math.ceil(Math.log2(12 / pixels)));
-      }
-    }
-    if (zoom >= 2.5) return 1;
-    if (zoom >= 1.2) return 5;
-    if (zoom >= 0) return 20;
-    if (zoom >= -1.5) return 100;
-    return 500;
+    return metrics().major/(mapPackage.metersPerUnit||1);
   }
-
-  const renderGrid = createMapGridRenderer({ map, mapPackage, layer: gridLayer, leaflet: L, getSpacing: gridSpacing });
+  function metrics(diameter){
+    const {x,y}=map.getSize();
+    return viewMetrics(mapPackage,map.getZoom(),x,y,diameter);
+  }
+  const ruler=documentNode.createElement('div');
+  // Use the lower gutter. Only the caption needs an opaque background.
+  // A full-width box covers the focused token and its health at zFit.
+  ruler.className='rpg-map-ruler';
+  ruler.style.cssText='position:absolute;bottom:24px;left:16px;height:0;z-index:650;pointer-events:none';
+  const caption=documentNode.createElement('span');
+  caption.style.cssText='position:absolute;left:0;bottom:-17px;background:white;color:#233;padding:0 4px;font:12px/16px system-ui;white-space:nowrap';
+  const track=documentNode.createElement('span');
+  track.style.cssText='position:absolute;left:0;top:18px;width:100%;height:3px;background:#355;outline:1px solid white';
+  ruler.append(caption,track);
+  elements.map.append(ruler);
+  function syncScale(){
+    const {major,pixels,fit}=metrics();
+    if(!Number.isFinite(pixels))return;
+    elements.map.classList.toggle('rpg-overview',1.5*pixels<36);
+    caption.textContent=major+' m';
+    const span=Math.min(major,(map.getSize().x-32)/pixels);
+    ruler.style.width=span*pixels+'px';
+    if(span<major)caption.textContent=span.toFixed(3)+' m';
+    const max=Math.max(5,fit);
+    if(map.getMaxZoom()!==max)map.setMaxZoom(max);
+  }
+  map.on('zoomend resize',syncScale);
+  map.setMinZoom(Math.min(-4,Math.log2(.125*(mapPackage.metersPerUnit||1)),map.getBoundsZoom(baseBounds)));
+  const renderGrid = createMapGridRenderer({ map, mapPackage, layer: gridLayer, leaflet: L, padding: 0.3, getSpacing: gridSpacing });
   const viewportScheduler = createMapViewportScheduler({ map, presentation: mapPresentation, renderGrid });
 
   function renderScene() {
@@ -978,6 +1005,8 @@ export function createRpgMapRuntime({
       persistNow();
       persistence.dispose();
       viewportScheduler.dispose();
+      map.off('zoomend resize',syncScale);
+      ruler.remove();
       mapPresentation.destroy();
       sceneRenderer.dispose?.();
       map.remove();

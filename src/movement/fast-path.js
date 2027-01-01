@@ -1,3 +1,5 @@
+import { knownRoute, explorationPrefix } from './distance.js';
+import { FOG_CELL_SIZE_METERS } from '../vision/fog.js';
 import { tokenElevationMeters } from '../elevation/model.js';
 import { createMovementAuthority } from './authority.js';
 import { normalizeMovementMode } from './model.js';
@@ -58,7 +60,24 @@ export function createMovementFastPathSystem() {
       const isCurrent = context => context.generation === generation && context.identity === sceneIdentity()
         && api.world?.isSceneTransitionPending?.() !== true;
 
+      function routeIsKnown(tokenId, destinations) {
+        if (api.multiplayer?.getCapabilities?.()?.role !== 'player') return true;
+        const known = api.vision?.routeKnowledge?.();
+        const token = api.tokens?.get?.(tokenId);
+        const origin = tokenPoint(token);
+        if (!origin || !known || api.floors?.onActiveFloor?.(token) === false) return false;
+        const cell = FOG_CELL_SIZE_METERS / (api.mapPackage.metersPerUnit || 1);
+        return knownRoute([origin, ...destinations], cell, known);
+      }
+
       function inspectTokenPath(tokenId, destinations, options = {}) {
+        if (!routeIsKnown(tokenId, destinations)) {
+          return failure('movement_unknown', '未探索路线，无法预估', {unknown:true});
+        }
+        return validateForCommit(tokenId, destinations, options);
+      }
+
+      function validateForCommit(tokenId, destinations, options = {}) {
         if (api.world?.isSceneTransitionPending?.()) return transitionFailure();
         const destination = destinations.at(-1);
         if (!destination || destinations.length > 64) return failure('invalid_move_path', '移动路径必须包含 1-64 个节点');
@@ -95,14 +114,36 @@ export function createMovementFastPathSystem() {
         const leader = api.tokens?.get?.(leaderId);
         movementMode ||= api.movement?.getPreferredMode?.(leaderId) || leader?.movement?.mode || 'walk';
         const leaderOrigin = tokenPoint(leader);
-        const waypoints = (Array.isArray(rawWaypoints) ? rawWaypoints : []).map(finitePoint).filter(Boolean);
+        let waypoints = (Array.isArray(rawWaypoints) ? rawWaypoints : []).map(finitePoint).filter(Boolean);
         if (!leader || !leaderOrigin || !tokenIds.length || tokenIds.length > 64 || !tokenIds.includes(String(leaderId))) {
           return failure('invalid_move_group', '移动目标无效');
         }
         if (!waypoints.length || waypoints.length > 64) return failure('invalid_move_path', '移动路径必须包含 1-64 个节点');
+        let exploring = false;
+        if (api.multiplayer?.getCapabilities?.()?.role === 'player') {
+          const members = [];
+          for (const id of tokenIds) {
+            const t=api.tokens.get(id), at=tokenPoint(t);
+            if (!at || !api.multiplayer.canControlToken?.(id) || api.floors?.onActiveFloor?.(t)===false)
+              return failure('movement_access_denied','当前不能移动所选棋子');
+            members.push({dx:at.x-leaderOrigin.x,dy:at.y-leaderOrigin.y});
+          }
+          const known=api.vision?.routeKnowledge?.();
+          const plan=known && explorationPrefix(leaderOrigin,waypoints,members,
+            FOG_CELL_SIZE_METERS/(api.mapPackage.metersPerUnit||1),known);
+          if (!plan) return failure('movement_unknown','未探索路线，无法预估',{unknown:true});
+          if (plan.unknown) {
+            exploring=true;
+            if (method==='drag' && !globalThis.confirm?.('路线经过未探索区域，无法预估。确认沿原路探索到共同可达的下一处停点？余程须重新确认。'))
+              return failure('movement_cancelled','已取消探索');
+            waypoints=plan.waypoints;
+          }
+        }
         const expectedOrigins = {};
         let distance = 0;
         let costMeters = 0;
+        let longRoute=false;
+        const steps=waypoints.map(()=>1);
         try {
           for (const tokenId of tokenIds) {
             const token = api.tokens.get(tokenId);
@@ -119,9 +160,18 @@ export function createMovementFastPathSystem() {
               elevationMeters: (point.elevationMeters ?? leaderOrigin.elevationMeters ?? 0) + offset.elevationMeters,
             }));
             // Validate the whole path against one turn budget, including all bends.
-            const validation = await inspectTokenPath(tokenId, route, { from: origin, movementMode, verticalAction });
+            const known = routeIsKnown(tokenId, route);
+            const validation = await validateForCommit(tokenId, route, { from: origin, movementMode, verticalAction });
+            if (!known && !validation.valid) return failure('movement_unknown','未探索路线，无法预估',{unknown:true});
             if (!isCurrent(context)) return transitionFailure();
             if (!validation.valid) return validation;
+            if (!(validation.speedMeters>0) || validation.costMeters>validation.speedMeters+1e-9) longRoute=true;
+            if (validation.speedMeters>0 && api.mapPackage.gridSnap!=='cell' &&
+                !validation.supportedRoute && !verticalAction) {
+              validation.segments?.forEach((segment,i)=>{
+                steps[i]=Math.max(steps[i],Math.ceil(segment.costMeters/validation.speedMeters-1e-9));
+              });
+            }
             if (tokenId === String(leaderId)) {
               distance = validation.segments.reduce((sum, segment) => sum + segment.distanceMeters, 0);
               costMeters = validation.costMeters;
@@ -132,14 +182,56 @@ export function createMovementFastPathSystem() {
           // A render during prediction could otherwise enqueue the old canonical origin.
           if (!isCurrent(context)) return transitionFailure();
           const sceneId = context.sceneId;
-          const result = await api.documents.dispatch({
+          const dispatch = (route,origins,journey) => api.documents.dispatch({
             action: 'move',
             document: { type: 'Token', id: String(leaderId), parent: { type: 'Scene', id: sceneId } },
             intent: 'token.movePath',
-            data: { tokenIds, waypoints, method: method === 'keyboard' ? 'keyboard' : 'drag',
+            data: { tokenIds, waypoints:route, ...(journey && {journey}), method: method === 'keyboard' ? 'keyboard' : 'drag',
               movementMode: normalizeMovementMode(movementMode, leader.movement?.mode || 'walk'), verticalAction },
-            precondition: { expectedOrigins },
+            precondition: { expectedOrigins:origins },
           });
+          let result;
+          const hosted=api.multiplayer?.getStatus?.()?.connected;
+          if (hosted && longRoute && method==='drag' && !verticalAction &&
+              readRuntimeState(api).preferences?.combatSystem?.combat?.state!=='active' &&
+              typeof globalThis.confirm==='function') {
+            if (steps.reduce((n,s)=>n+s,0)>64)
+              return failure('invalid_move_path','长程分段超过 64 个节点，请缩短路线');
+            if (!exploring && !globalThis.confirm('确认开始长程移动？途中遇阻或开战时全队停止。'))
+              return failure('movement_cancelled','已取消长程移动');
+            const id=String(api.multiplayer.getStatus().revision)+'-'+globalThis.crypto.randomUUID();
+            let origins=expectedOrigins;
+            const points=waypoints.flatMap((point,i)=>{
+              const a=waypoints[i-1] || leaderOrigin;
+              return Array.from({length:steps[i]},(_,j)=> j+1===steps[i]?point:{
+                x:a.x+(point.x-a.x)*(j+1)/steps[i],y:a.y+(point.y-a.y)*(j+1)/steps[i]
+              });
+            });
+            let totalCost=0,totalDistance=0;
+            for(const [seq,p] of points.entries()){
+              if (api.multiplayer?.getCapabilities?.()?.role==='player' &&
+                  tokenIds.some(id=>!api.multiplayer.canControlToken?.(id)))
+                return failure('movement_permission_changed','移动权限已变化，行程已停止。');
+              if(!isCurrent(context) || !api.multiplayer.getStatus().connected ||
+                 readRuntimeState(api).preferences?.combatSystem?.combat?.state==='active')return transitionFailure();
+              result=await dispatch([p],origins,{id,seq,points});
+              const receipt=result?.results?.find(r=>r.action==='token.movePath');
+              if(!receipt?.motion?.length)break;
+              const leaderMove=receipt.motion.find(m=>m.tokenId===leaderId);
+              if(!leaderMove)break;
+              totalCost+=leaderMove.costMeters;
+              totalDistance+=Math.hypot(leaderMove.to.x-leaderMove.from.x,leaderMove.to.y-leaderMove.from.y)*(api.mapPackage.metersPerUnit||1);
+              api.movement.invalidateNavigation?.();
+              api.emit?.('movement:committed',{results:result.results});
+              if(receipt.triggered || !receipt.moveId || leaderMove.to.x!==p.x || leaderMove.to.y!==p.y || seq===points.length-1){
+                if(leaderMove.to.floorId)api.floors?.syncFromToken?.(api.tokens.get(leaderId));
+                return {valid:true,committed:true,code:'ok',distance:totalDistance,costMeters:totalCost,destination:leaderMove.to,result};
+              }
+              origins=Object.fromEntries(receipt.motion.map(m=>[m.tokenId,m.to]));
+              await new Promise(done=>setTimeout(done,0));
+            }
+            return failure('movement_receipt_missing','未收到完整移动回执，已停止后续路段');
+          } else result=await dispatch(waypoints,expectedOrigins);
           api.movement.invalidateNavigation?.();
           if (isCurrent(context)) api.emit?.('movement:committed', { results: result?.results || [] });
           const motion=result?.results?.find(r=>r.action==='token.movePath')?.motion?.find(m=>m.tokenId===leaderId);

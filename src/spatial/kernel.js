@@ -1,3 +1,4 @@
+import {unsupportedOpenings} from '../engine/opening-support.js';
 import { effectiveObserverElevationMeters, terrainElevationAt } from '../elevation/model.js';
 import { polygonDifference, polygonArea, normalizePolygonGeometry, GeometryClipError } from '../engine/geometry.js';
 import { createNavigationGrid, NAVIGATION_CELL_FLAGS } from '../engine/navigation.js';
@@ -317,6 +318,7 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
   for(const f of fieldFeatures(scene?.fields,true))features.set(f.id,f);
   const shapes = resolveEffectiveOcclusionShapes(mapPackage, scene);
   const bindings = new Map(shapes.filter(shape => shape.enabled && shape.featureId).map(shape => [shape.featureId, shape]));
+  const missing = unsupportedOpenings(mapPackage,derivedScene);
   const destroyed = new Set((derivedScene?.destroyedObjectIds || []).map(String));
   const states = scene?.featureStates && typeof scene.featureStates === 'object' ? scene.featureStates : {};
   const entries = new Map();
@@ -489,6 +491,7 @@ export function deriveVisionOccluders(mapPackage, scene = null, derivedScene = n
     }
     const open = effectiveFeatureOpen(state, feature);
     const isWindow = occluder.kind === 'window' || isFeatureWindow(feature);
+    if (missing.has(featureId)) continue;
     const isDestroyed = destroyed.has(featureId);
     const windowShuttered = isWindow && (
       typeof state.shuttered === 'boolean'

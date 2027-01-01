@@ -134,7 +134,7 @@ export function createEntityTokenController({
     pendingActorId = target;
     pendingPlacementOptions = {
       actorLink: actor.type === 'pc' ? options.actorLink !== false : false,
-      diameterMeters: options.diameterMeters ?? actor.prototypeToken?.diameterMeters ?? 1,
+      diameterMeters: options.diameterMeters ?? actor.prototypeToken?.diameterMeters ?? 1.5,
       hidden: Boolean(options.hidden),
       name: String(options.name || nextTokenInstanceName(tokens(), actor)).trim().slice(0, 80)
         || nextTokenInstanceName(tokens(), actor),
@@ -497,7 +497,10 @@ export function createEntityTokenController({
           ${[['walk','步行'],['swim','游泳'],['waterWalk','水上行走'],['fly','飞行']].map(([capability,label]) => `<label class="token-config-check"><input type="checkbox" data-token-movement-capability="${capability}" data-token-id="${escapeHtml(token.id)}" ${movementCapabilities[capability] === true || (movementCapabilities[capability] == null && ['walk','swim'].includes(capability)) ? 'checked' : ''} ${structureAllowed ? '' : 'disabled'}> ${label}</label>`).join('')}
         </fieldset>
         ${structureAllowed ? `<fieldset class="token-config-grid"><legend>全场景空间规则</legend>
-          <label>每回合移动预算（m）<input type="number" min="0" step="1" data-scene-movement-budget value="${movementBudget ?? ''}" placeholder="留空表示不限"></label>
+          <label>探索移动<select data-exploration-mode>
+            <option value="free">自由</option><option value="limited" ${(scene.settings?.explorationMode??(movementBudget==null?'free':'limited'))==='limited'?'selected':''}>受限</option>
+          </select></label>
+          <label>受限探索每次 / 战斗每回合上限（m）<input type="number" min="0" step="1" data-scene-movement-budget value="${movementBudget ?? ''}" placeholder="留空表示不限"></label>
           <label>开门距离（m）<input type="number" min="0.1" step="0.1" data-scene-door-range value="${Number(scene.settings?.defaultDoorInteractionRangeMeters) || 2}"></label>
         </fieldset>` : ''}
         ${structureAllowed ? `<button type="button" class="small-button" data-sheet-action="reposition-token" data-token-id="${escapeHtml(token.id)}">重新放置</button>` : ''}
@@ -544,6 +547,12 @@ export function createEntityTokenController({
   }
 
   async function handleChange(target) {
+    if(target?.matches?.('[data-exploration-mode]')){
+      const input=target.closest('fieldset').querySelector('[data-scene-movement-budget]');
+      if(target.value==='free' && input.value==='0' && !confirm('解除探索禁移？')){target.value='limited';return}
+      await changeSceneSettings({explorationMode:target.value,...(target.value==='limited' && {movementBudgetMetersPerTurn:Number(input.value)})});
+      return;
+    }
     if (target?.matches?.('[data-scene-movement-budget]')) {
       await changeSceneSettings({ movementBudgetMetersPerTurn: target.value === '' ? null : Number(target.value) });
       return true;

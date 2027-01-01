@@ -95,6 +95,8 @@ export function createFeatureControlLayer() {
       guardMapPress(layer);
       layer.className = 'feature-control-layer';
       layer.dataset.featureControlLayer = 'true';
+      const track = documentNode.createElement('div');
+      layer.append(track);
       mapElement.append(layer);
 
       for (const feature of api.mapPackage?.features || []) {
@@ -138,14 +140,31 @@ export function createFeatureControlLayer() {
           }
           void run(feature.id, () => api.interaction.execute(action, { featureId: feature.id, source: 'map-control' }));
         });
-        layer.append(button);
+        track.append(button);
         controls.set(String(feature.id), { feature, descriptor, button, glyph });
       }
 
-      const positionControls = () => positionFeatureControls(api.map, controls, api.mapPackage.height);
+      let origin, scale;
+      const positionControls = event => {
+        // At overview scale a door control can cover several unrelated tokens.
+        const compact = 1.5 * 2 ** api.map.getZoom?.() / (api.mapPackage.metersPerUnit || 1) < 36;
+        layer.style.visibility = compact ? 'hidden' : '';
+        if (compact || !canProjectMapCoordinates(api.map)) { origin = null; return; }
+        // CRS.Simple pans translate every projected anchor by the same amount.
+        // The outer viewport still clips the moving row of interactive buttons.
+        const p = api.map.latLngToContainerPoint([0,0]);
+        if (origin && event?.type === 'move' && scale === api.map.getZoom()) {
+          track.style.transform = `translate3d(${p.x-origin.x}px,${p.y-origin.y}px,0)`;
+          return;
+        }
+        origin = p;
+        scale = api.map.getZoom();
+        track.style.transform = '';
+        positionFeatureControls(api.map, controls, api.mapPackage.height);
+      };
 
       function syncControls(event) {
-        const allowed = isMapGm(api) && !api.vision?.getSource?.();
+        const allowed = !['aoe','action-aim'].includes(api.getTool?.()) && isMapGm(api) && !api.vision?.getSource?.();
         layer.hidden = !allowed;
         const floorId = api.floors?.getActiveFloorId?.();
         let visible;
@@ -179,6 +198,7 @@ export function createFeatureControlLayer() {
       const mapEvents = ['move', 'zoom', 'viewreset', 'resize'];
       mapEvents.forEach((eventName) => api.map.on?.(eventName, positionControls));
       const unsubscribers = [
+        api.on?.('tool:change', syncControls),
         api.on?.('floor:change', syncControls),
         api.on?.('token:select', syncControls),
         api.on?.('vision:source-change', syncControls),
@@ -201,7 +221,7 @@ export function createFeatureControlLayer() {
         // The token overlay checks range, line of sight to the near face and
         // lock state. Never render both that action and the GM centre toggle.
         useTokenControls(enabled, drawn) {
-          layer.hidden = enabled;
+          layer.hidden = enabled || !isMapGm(api) || !!api.vision?.getSource?.() || ['aoe','action-aim'].includes(api.getTool?.());
           if (!enabled) for (const [id, { button }] of controls) {
             const custom = Boolean(drawn?.has(id));
             if (button.inert !== custom) {
@@ -210,8 +230,8 @@ export function createFeatureControlLayer() {
             }
           }
         },
-        hasControl: id => controls.has(String(id)),
-        descriptors: () => [...controls.values()].map(({ feature, descriptor }) => Object.freeze({
+        hasControl: id => isMapGm(api) && !api.vision?.getSource?.() && controls.has(String(id)),
+        descriptors: () => !isMapGm(api) || api.vision?.getSource?.() ? [] : [...controls.values()].map(({ feature, descriptor }) => Object.freeze({
           featureId: String(feature.id),
           ...descriptor,
         })),

@@ -224,8 +224,8 @@ test('Module 2a: PF1e unified passive modifiers (class/feat/item), bonus stackin
     ...createDefaultPf1eActor({ name: '地精' }),
   };
   const longsword = pf1eRuleset.actions.presets.find(item => item.id === 'pf1e-longsword');
-  const casterToken = { id: 't-hero', actorId: actor.id, name: actor.name, x: 0, y: 0, diameterMeters: 1, hidden: false, effects: [] };
-  const targetToken = { id: 't-goblin', actorId: goblin.id, name: goblin.name, x: 1, y: 0, diameterMeters: 1, hidden: false, effects: [] };
+  const casterToken = { id: 't-hero', actorId: actor.id, name: actor.name, placement: 'map', x: 0, y: 0, diameterMeters: 1, hidden: false, effects: [] };
+  const targetToken = { id: 't-goblin', actorId: goblin.id, name: goblin.name, placement: 'map', x: 1, y: 0, diameterMeters: 1, hidden: false, effects: [] };
   const pipeline = executeActionPipeline({
     action: longsword,
     casterToken,

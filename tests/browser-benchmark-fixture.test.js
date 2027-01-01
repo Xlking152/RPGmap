@@ -25,7 +25,7 @@ before(async () => {
   // Use the complete production exporter and immutable installed package,
   // including its actual SVG/resources, rather than a geometry-only stand-in.
   const exported = path.join(directory, 'exported');
-  await execute(process.execPath, [path.join(root, 'scripts/export-map-packages.mjs'), '--out', exported],
+  await execute(process.execPath, [path.join(root, 'scripts/export-map-packages.mjs'), '--map-version', '1.2.0', '--out', exported],
     { cwd: root, timeout: 30_000, windowsHide: true });
   const store = await new MapPackageStore({ root: path.join(directory, 'installed') }).initialize();
   const receipt = await store.install(await readFile(path.join(exported, '北宋兰州城-1.2.0.rpgmap')));

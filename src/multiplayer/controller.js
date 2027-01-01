@@ -1,3 +1,4 @@
+import { bindMovementId, movementKind, movementRevision } from '../movement/operation-id.js';
 import { multiplayerSocketUrl, normalizeRequestedRole, sanitizeMultiplayerName } from './protocol.js';
 import { openConfirmDialog } from '../ui/input-dialog.js';
 import { canControlActor, validateLocalPlayerChange } from './permissions.js';
@@ -73,6 +74,7 @@ export function createMultiplayerController() {
 
       let socket = null;
       let connected = false;
+      let versionedMoves = false;
       let joining = false;
       let applyingRemote = false;
       let mapReloadPending = false;
@@ -834,19 +836,29 @@ export function createMultiplayerController() {
         // Retain any earlier ACK until we know this is a same-map retry.
         operation.acknowledged = false;
         operation.patchApplied = false;
-        operation.sentBaseRevision = revision;
+        // A segment can be queued behind a combat/permission/door commit.
+        // Never send it on the new state even if the original preview passed.
+        if (operation.planRevision != null && operation.planRevision !== revision) {
+          finishOperation(Object.assign(new Error('行程期间世界已变化，请重新预览。'), {code:'journey_conflict'}));
+          return;
+        }
+        if (operation.movementBase != null && !versionedMoves) {
+          finishOperation(Object.assign(new Error('请升级主持人版本后重新预览移动。'), {code:'movement_revision_required'}));
+          return;
+        }
+        operation.sentBaseRevision = operation.movementBase ?? revision;
         const message = operation.documentBatch
           ? {
               type: 'document.batch',
               operationSchema: WORLD_OPERATION_SCHEMA_VERSION,
               operationId: operation.operationId,
-              baseRevision: revision,
+              baseRevision: operation.sentBaseRevision,
               writes: operation.writes,
             }
           : {
               type: 'world.operation',
               operationId: operation.operationId,
-              baseRevision: revision,
+              baseRevision: operation.sentBaseRevision,
               operations: operation.operations,
             };
         if (!send(message)) {
@@ -863,20 +875,33 @@ export function createMultiplayerController() {
         }
       }
 
+      function identifyRequest(values, requested, prefix, documents = false) {
+        const id = String(requested || operationId(prefix));
+        if (movementKind(values, documents) !== 'ordinary') return { id };
+        const wireId = requested ? id : bindMovementId(revision, id);
+        const movementBase = movementRevision(wireId);
+        if (movementBase === null || !versionedMoves) throw Object.assign(
+          new Error('移动协议已更新，请升级后重新预览并提交。'), { code:'movement_revision_required' });
+        return { id:wireId, movementBase };
+      }
+
       function performOperations(operations, { kind = 'world', requestedOperationId = null } = {}) {
         if (mapReloadPending) return Promise.reject(mapChangedError());
         if (!connected) return Promise.reject(new Error('当前未连接局域网服务器'));
         const values = Array.isArray(operations) ? structuredClone(operations) : [];
         if (!values.length) return Promise.resolve({ unchanged: true, revision, results: [] });
-        const id = String(requestedOperationId || operationId(kind === 'status' ? 'status' : 'operation'));
+        let id, movementBase;
+        try { ({id, movementBase} = identifyRequest(values, requestedOperationId, kind === 'status' ? 'status' : 'operation')); }
+        catch (error) { return Promise.reject(error); }
         const world = (lastServerState || readRuntimeState(api))?.preferences?.worldV2;
         let writes;
         try { writes = worldOperationsToDocumentWrites(values, { worldId: world?.id, sceneId: world?.activeSceneId, operationId: id }); }
         catch (error) { return Promise.reject(error); }
         return new Promise((resolve, reject) => {
           operationQueue.push({
-            operationId: id,
+            operationId: id, movementBase,
             operations: values,
+            planRevision: movementKind(values) === 'journey' ? revision : null,
             writes,
             documentBatch: true,
             kind,
@@ -901,12 +926,15 @@ export function createMultiplayerController() {
         if (!connected) return Promise.reject(new Error('当前未连接局域网服务器'));
         const values = Array.isArray(writes) ? structuredClone(writes) : [];
         if (!values.length) return Promise.resolve({ unchanged: true, revision, results: [] });
-        const id = String(requestedOperationId || operationId('document'));
+        let id, movementBase;
+        try { ({id, movementBase} = identifyRequest(values, requestedOperationId, 'document', true)); }
+        catch (error) { return Promise.reject(error); }
         const world = (lastServerState || readRuntimeState(api))?.preferences?.worldV2;
         return new Promise((resolve, reject) => {
           operationQueue.push({
-            operationId: id,
+            operationId: id, movementBase,
             writes: values,
+            planRevision: movementKind(values, true) === 'journey' ? revision : null,
             operations: [],
             documentBatch: true,
             kind: 'document',
@@ -1093,6 +1121,10 @@ export function createMultiplayerController() {
             stopJoining('遮挡规则版本不同，请向主持人索取匹配的版本。');
             return;
           }
+          if (message.capabilities?.sizeProfileVersion !== 2) {
+            stopJoining('主持人未支持新版体径，请使用匹配版本或转换前副本。');
+            return;
+          }
           if (Number(message.operationSchema) !== WORLD_OPERATION_SCHEMA_VERSION) {
             stopJoining('操作协议版本不同，请向主持人索取匹配的版本。');
             return;
@@ -1105,6 +1137,7 @@ export function createMultiplayerController() {
             stopJoining('权限协议版本不同，请向主持人索取匹配的版本。');
             return;
           }
+          versionedMoves = message.capabilities?.movementRevision === 1;
           connected = true;
           joinError = '';
           joining = false;
@@ -1640,7 +1673,7 @@ export function createMultiplayerController() {
           const isPlayer = normalizeRequestedRole(requestedRole) === 'player';
           send({
             type: 'hello',
-            capabilities: { occlusion: 1 },
+            capabilities: { occlusion: 1, sizeProfileVersion: 2, movementRevision: 1 },
             operationSchema: WORLD_OPERATION_SCHEMA_VERSION,
             statusSchema: STATUS_SCHEMA_VERSION,
             accessSchema: ACCESS_SCHEMA_VERSION,

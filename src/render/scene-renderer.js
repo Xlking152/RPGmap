@@ -1,3 +1,4 @@
+import {indexOpenings,unsupportedOpenings} from '../engine/opening-support.js';
 import { throughWallOpening } from '../engine/opening-frame.js';
 import { drawOpening, openingSkin, projectDoorWear } from '../interaction/opening-art.js';
 import { mapArt } from './map-art.js';
@@ -5,7 +6,7 @@ import { createFieldLayer } from '../effects/terrain-fields.js';
 import { createTerrainRims } from '../effects/terrain-rims.js';
 import { deriveFloodRegions, deriveSceneState } from '../engine/state.js';
 import { pointInPolygon, polygonIntersection, polygonUnion } from '../engine/geometry.js';
-import { resolveRuinsResource, ruinsBounds, ruinsImageLayout, ruinsPath, ruinsPolygons } from './ruins-geometry.js';
+import { ruinsResources, resolveRuinsResource, ruinsBounds, ruinsImageLayout, ruinsPath, ruinsPolygons } from './ruins-geometry.js';
 import {
   computeMountedFloorIds,
   hasMultiFloorStack,
@@ -56,6 +57,7 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
   const featureById = new Map((mapPackage.features || []).map((feature) => [feature.id, feature]));
   // SVG mask IDs use the package's stable feature order, independently of the
   // order in which damage events arrive or individual objects are restored.
+  const openingsByHost=indexOpenings(mapPackage);
   const featureIndexById = new Map([...featureById.keys()].map((id, index) => [id, index]));
   const featureLabels = new Map();
   for (const label of baseSvg.querySelectorAll('[data-label-for]')) {
@@ -230,7 +232,11 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
     return node;
   }
 
-  const rubbleKey = ({material}) => material === 'wood' || material === 'fragile' ? 'rubbleWood' : 'rubbleStone';
+  function rubbleKey({category,material,destructible}) {
+    // Legacy doors specify a damage material independently of their artwork.
+    const finish = material ?? (category === 'door' ? null : destructible?.material);
+    return finish === 'wood' || finish === 'fragile' ? 'rubbleWood' : 'rubbleStone';
+  }
   function texture(feature, bounds, severe = false) {
     const group = svgNode('g', { class: severe ? 'scene-ruin-texture scene-ruin-texture-severe' : 'scene-ruin-texture' });
     // The feature is hidden after destruction. Its debris belongs in this
@@ -241,7 +247,31 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
     }
     const decalKey = rubbleKey(feature);
     const decalUrl = feature.id !== 'scene-ground' && resolveDecalUrl(decalKey);
-    if (decalUrl) {
+    // A static underlay remains visible if an optional map asset cannot be loaded.
+    group.append(svgNode('rect', { x: bounds.minX, y: bounds.minY,
+      width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY,
+      fill: damageTile(severe) }));
+    const choices = ruinsResources(feature, mapPackage.artAssets, severe).filter(r => !stockDamage(r.url));
+    function tryNext() {
+      const resource = choices.shift();
+      if (!resource) return materialFallback();
+      const layout = ruinsImageLayout(feature, bounds, resource);
+      const imageViewport = svgNode('svg', { x: layout.x, y: layout.y, width: layout.width, height: layout.height,
+        viewBox: layout.viewBox, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+      const image = svgNode('image', { href: resource.url, x: 0, y: 0, width: layout.sourceWidth,
+        height: layout.sourceHeight, preserveAspectRatio: 'none', 'data-rubble-variant': layout.variant });
+      // A legacy/normal asset remains usable for severe damage, with the darker static underlay showing through.
+      if (severe && resource.url === resolveRuinsResource(feature, mapPackage.artAssets)?.url) image.setAttribute('opacity', '.66');
+      image.addEventListener('error', () => {
+        imageViewport.setAttribute('visibility', 'hidden');
+        group.setAttribute('data-ruin-asset-failed', 'true');
+        tryNext();
+      }, { once: true });
+      imageViewport.append(image);
+      group.append(imageViewport);
+    }
+    function materialFallback() {
+      if (!decalUrl) return;
       const bw = Math.max(0.8, bounds.maxX - bounds.minX);
       const bh = Math.max(0.8, bounds.maxY - bounds.minY);
       const cx = (bounds.minX + bounds.maxX) / 2;
@@ -257,29 +287,10 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
         opacity: severe ? '.88' : '.96',
         'data-decal-key': decalKey,
       });
-      img.addEventListener('error', () => { group.setAttribute('data-ruin-asset-failed', 'true'); }, { once: true });
+      img.addEventListener('error', () => { img.remove(); group.setAttribute('data-ruin-asset-failed', 'true'); }, { once: true });
       group.append(img);
-      return group;
     }
-    // A static underlay remains visible if an optional map asset cannot be loaded.
-    group.append(svgNode('rect', { x: bounds.minX, y: bounds.minY,
-      width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY,
-      fill: damageTile(severe) }));
-    const resource = resolveRuinsResource(feature, mapPackage.artAssets, severe);
-    if (resource && !stockDamage(resource.url)) {
-      const layout = ruinsImageLayout(feature, bounds, resource);
-      const imageViewport = svgNode('svg', { x: layout.x, y: layout.y, width: layout.width, height: layout.height,
-        viewBox: layout.viewBox, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
-      const image = svgNode('image', { href: resource.url, x: 0, y: 0, width: layout.sourceWidth,
-        height: layout.sourceHeight, preserveAspectRatio: 'none', 'data-rubble-variant': layout.variant });
-      // A legacy/normal asset remains usable for severe damage, with the darker static underlay showing through.
-      if (severe && resource.url === resolveRuinsResource(feature, mapPackage.artAssets)?.url) image.setAttribute('opacity', '.66');
-      image.addEventListener('error', () => {
-        imageViewport.setAttribute('visibility', 'hidden'); group.setAttribute('data-ruin-asset-failed', 'true');
-      }, { once: true });
-      imageViewport.append(image);
-      group.append(imageViewport);
-    }
+    tryNext();
     return group;
   }
 
@@ -318,6 +329,50 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
   // The six-layer rule replaces an entire column, including unbound SVG
   // decoration, map labels, liquid and painted artwork. Static map data and
   // hit geometry remain available for undo. Never mask player/GM overlays.
+  const placedGround=[];
+  // SVG masks use the painted element's user coordinates. Placed rooms
+  // carry a local transform, but damage is recorded in world coordinates.
+  function inversePlacement(node) {
+    if(typeof DOMMatrix==='undefined')return null;
+    let matrix=null;
+    for(let n=node;n&&n!==baseSvg;n=n.parentNode){
+      const transforms=n.transform?.baseVal;
+      for(let i=(transforms?.numberOfItems||0)-1;i>=0;i--){
+        matrix=(matrix||new DOMMatrix()).preMultiplySelf(transforms.getItem(i).matrix);
+      }
+    }
+    if(!matrix||matrix.isIdentity)return null;
+    const inverse=matrix.inverse();
+    return inverse.is2D&&Number.isFinite(inverse.a)?inverse.toString():null;
+  }
+
+  function maskPlacedGround(enabled){
+    if(!enabled){
+      for(const {wrap,paint} of placedGround)wrap.replaceWith(...paint.childNodes);
+      placedGround.length=0;
+      return;
+    }
+    if(placedGround.length)return;
+    for(const room of [...(baseSvg.children||[])]){
+      if(room.localName!=='g'||!room.hasAttribute('transform')||room.hasAttribute('data-floor-id'))continue;
+      const first=[...room.children].find(n=>n.hasAttribute('data-feature-id'));
+      if(!first||featureById.get(first.getAttribute('data-feature-id'))?.floorId!==primaryFloorId(mapPackage))continue;
+      // Only the unbound floor paint preceding the first structure belongs
+      // to the substrate. A ground-only dig must leave the walls above it.
+      const nodes=[];
+      for(const n of room.children){
+        if(n===first)break;
+        if(['rect','image'].includes(n.localName)&&!n.hasAttribute('data-lamp-for'))nodes.push(n);
+      }
+      const inverse=inversePlacement(room);
+      if(!nodes.length||!inverse)continue;
+      const wrap=svgNode('g',{transform:inverse});
+      const surface=svgNode('g',{mask:'url(#scene-surface-cuts)'});
+      const paint=svgNode('g',{transform:room.getAttribute('transform')});
+      room.insertBefore(wrap,nodes[0]);wrap.append(surface);surface.append(paint);paint.append(...nodes);
+      placedGround.push({wrap,paint});
+    }
+  }
   function updateSurfaceCuts(cuts) {
     const footprints = cuts.filter(cut => cut.tier === 'L1' || cut.tier === 'L0');
     const key = footprints.length ? JSON.stringify(footprints.map(cut => [cut.precise,cut.polygon])) : null;
@@ -336,6 +391,7 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
       return result;
     };
     surfaceCutMask=buildMask('scene-surface-cuts',footprints);
+    maskPlacedGround(!!surfaceCutMask);
     // Mixed saves can contain a whole-column blast and an unrelated local
     // pit. Upright art receives only the former, even if the pit is newer.
     columnCutMask=!surfaces&&footprints.length!==surfaceCuts.length
@@ -389,7 +445,7 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
     const signature = JSON.stringify([damage.whole, damage.severeWhole, damage.cut,
       damage.hits.filter(hit => !damage.whole || hit.severe)
         .map(hit => [hit.polygon, hit.severe, hit.cut, hit.shared]),
-      resolveRuinsResource(feature,mapPackage.artAssets), resolveRuinsResource(feature,mapPackage.artAssets,true), hasRubbleDecal]);
+      ruinsResources(feature,mapPackage.artAssets), ruinsResources(feature,mapPackage.artAssets,true), hasRubbleDecal]);
     const existing = ruinRecords.get(feature.id);
     if (existing?.signature === signature) { reusedObjectCount++; return; }
     const cached = inactiveRuins.get(feature.id);
@@ -439,7 +495,10 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
         minX: -mapPackage.width * 4, minY: -mapPackage.height * 4,
         maxX: mapPackage.width * 5, maxY: mapPackage.height * 5,
       }, '#fff');
-      for (const hit of localHits) appendPolygonPaths(originalMask, ruinsPolygons(hit.polygon), '#000');
+      const inverse=inversePlacement(featureNode(feature.id));
+      const local=inverse?svgNode('g',{transform:inverse}):originalMask;
+      if(inverse)originalMask.append(local);
+      for (const hit of localHits) appendPolygonPaths(local, ruinsPolygons(hit.polygon), '#000');
       definitions.push(originalMask);
       featureNode(feature.id)?.setAttribute('mask', `url(#${prefix}-original)`);
     } else if (damage.whole) {
@@ -549,9 +608,12 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
     appendPolygonPaths(g, ruinsPolygons(poly), fill);
     parent.append(g);
   }
-  function updateCraters(craters, depthBands = [], l1Regions = []) {
+  function updateCraters(craters, depthBands = [], l1Regions = [], hits = []) {
     const site = r => ({ id: r.eventId, dt: r.damageType || '', polygon: r.polygon, cut: physicalIds.has(r.eventId) });
-    const l1Sig = JSON.stringify(l1Regions.map(site));
+    // Column cuts suppress the ordinary object overlay. Reuse its artwork
+    // only where that wall actually overlaps the surviving rubble surface.
+    const walls = l1Regions.length ? hits.filter(h=>featureById.get(h.featureId)?.category==='wall') : [];
+    const l1Sig = JSON.stringify([l1Regions.map(site),walls.map(h=>[h.featureId,h.polygon])]);
     if (l1Record?.signature !== l1Sig) {
       l1Record?.group.remove(); l1Record?.edge.remove(); l1Record = null;
       if (l1Regions.length) {
@@ -575,6 +637,19 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
           const polys = ruinsPolygons(r.polygon);
           appendPolygonPaths(rubble, polys, '#81705a');
           appendPolygonPaths(rubble, polys, rubbleFill);
+          for(const hit of walls){
+            const feature=featureById.get(hit.featureId);
+            if(feature.floorId && feature.floorId!==primaryFloorId(mapPackage))continue;
+            const rings=polygonIntersection(hit.polygon,r.polygon);
+            if(!rings.length)continue;
+            const id='scene-rubble-patch-'+g.childNodes.length+'-'+rubble.childNodes.length;
+            const clip=svgNode('clipPath',{id});
+            appendPolygonPaths(clip,rings,'#fff');
+            const patch=texture(feature,ruinsBounds(ruinsPolygons(feature)));
+            patch.setAttribute('clip-path','url(#'+id+')');
+            patch.setAttribute('data-rubble-source',feature.id);
+            rubble.append(clip,patch);
+          }
           appendCraterRimVfx(rubble, r.eventId, r.polygon, r.damageType);
           g.append(rubble);
         }
@@ -1169,6 +1244,7 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
       const damage = new Map();
       for (const id of scene.destroyedObjectIds) damage.set(id, { whole: true, cut: wholeCuts.has(id),
         severeWhole: wholeSeverity.get(id) === true, hits: [] });
+      for (const id of unsupportedOpenings(mapPackage,scene,openingsByHost)) damage.set(id,{whole:true,cut:true,hits:[]});
       const craterEventIds = new Set(scene.craterRegions.map((crater) => crater.eventId));
       const columns = new Set(surfaceCuts.map(c => c.eventId));
       for (const hit of scene.clipHits) {
@@ -1197,7 +1273,7 @@ export function createSceneRenderer({ map = null, baseSvg, mapPackage, getSceneE
           else group.removeAttribute('mask');
         }
       }
-      updateCraters(scene.craterRegions, scene.l0DepthBands || [], scene.l1Regions || []);
+      updateCraters(scene.craterRegions, scene.l0DepthBands || [], scene.l1Regions || [], scene.clipHits);
       updateFloods(scene);
       latestFloorSlabHits = scene.floorSlabHits || [];
       latestRoofBreaches = scene.roofBreaches || [];

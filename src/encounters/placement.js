@@ -3,6 +3,13 @@ import { normalizeTokenDiameterMeters } from '../elevation/model.js';
 import { allocateSpawnSlots } from '../spatial/kernel.js';
 import { primaryFloorId, resolveFloorRecord, resolveTokenFloorId } from '../engine/floors.js';
 
+// The smallest supported footprint is 1 m. Do not promote Tiny or
+// smaller bestiary creatures to the default for a new Medium character.
+function encounterDiameter(actor) {
+  const size = actor.system.tokenAppearance?.diameterMeters ?? actor.prototypeToken?.diameterMeters;
+  return normalizeTokenDiameterMeters(size, size > 0 && size < 1 ? 1 : 1.5);
+}
+
 export const MAX_ENCOUNTER_SIZE = 16;
 
 function fail(message, code = 'invalid_encounter') {
@@ -49,7 +56,8 @@ export function planEncounter({
       fail('图鉴条目或数量无效');
     }
     count += group.count;
-    diameter = Math.max(diameter, Number(group.item.system.tokenAppearance?.diameterMeters || group.item.prototypeToken?.diameterMeters || 1));
+    diameter = Math.max(diameter, encounterDiameter(group.item),
+      Number(group.item.system.tokenAppearance?.diameterMeters ?? group.item.prototypeToken?.diameterMeters) || 0);
   }
   if (count > MAX_ENCOUNTER_SIZE || !Number.isFinite(diameter) || diameter > 12) fail('每次可放置 1 至 16 枚棋子，最大直径 12 米');
   const occupied = scene.tokens.filter(token => token.placement === 'map' && resolveTokenFloorId(token, map) === floorId);
@@ -85,7 +93,8 @@ export function planEncounter({
         color: actor.system.tokenAppearance?.color || actor.prototypeToken?.color || null,
         // Preserve ruleset size on the actor. Legacy scene storage accepts
         // only the map editor's discrete token sizes.
-        diameterMeters: normalizeTokenDiameterMeters(actor.system.tokenAppearance?.diameterMeters || actor.prototypeToken?.diameterMeters),
+        diameterMeters: encounterDiameter(actor),
+        sizeProfileVersion:2,
         controllerUserIds:controllerPlayerId ? [controllerPlayerId] : [],
         ...owner && { affiliationType, ownerActorId:owner.actorId, controllerPlayerId:controllerPlayerId || null,
           followOnTransition:affiliationType === 'companion' },

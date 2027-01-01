@@ -791,6 +791,7 @@ function restrictedToken(token, {
     featureId: token.placement === 'feature' ? String(token.featureId || '') || null : null,
     texture: vague ? { src: null } : clone(token.texture || { src: null }),
     color: vague ? '#7b8587' : token.color == null ? null : String(token.color),
+    ...(token.sizeProfileVersion===2 && {sizeProfileVersion:2}),
     diameterMeters: Number(token.diameterMeters) || 1,
     rotation: Number(token.rotation) || 0,
     elevationMeters: Number(token.elevationMeters) || 0,
@@ -1156,6 +1157,19 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     return state;
   }
   delete world.templateLibrary;
+  delete world.ruleChoices;
+  if(context.role==='player'&&context.userId&&!context.user?.disabled&&world.resolutionBook?.length){
+    const tokens=new Map((activeScene(world)?.tokens||[]).map(t=>[t.id,t]));
+    const choices=[];
+    for(const row of world.resolutionBook){
+      if(!row.ruleIntent||row.status!=='requested'||row.sceneId!==world.activeSceneId)continue;
+      const token=tokens.get(row.ruleIntent.targetId??row.ruleIntent.tokenId);
+      const actor=actors.get(String(token?.actorId));
+      if(token&&actor&&!token.hidden&&!token.audienceRestricted&&tokenControlled(token,actor,context))
+        choices.push({id:row.id.slice(5),targetId:token.id});
+    }
+    if(choices.length)world.ruleChoices=choices;
+  }
   delete world.resolutionBook;
   delete world.environmentPresets;
   // Template baselines include serialized Actor deltas as well as hidden
@@ -1544,6 +1558,11 @@ export function projectStateForAudience(rawState, rawContext = {}) {
     const known = { actors, tokens: visibleTokenIds };
     chat.messages = scopedMessages(chat.messages || [], world.activeSceneId, routed, member, context.userId).flatMap(message => {
       if (message.data?.visibility === 'gm' || message.data?.kind === 'reaction-prompt' || message.data?.kind === 'turn-receipt') return [];
+      if(message.data?.kind==='free-action'){
+        const d=message.data;
+        if(d.sceneId!==world.activeSceneId || !context.userId || d.userId!==context.userId)return [];
+        return [{...message,data:{kind:d.kind,status:d.status,requestId:d.requestId,sceneId:d.sceneId,worldId:d.worldId}}];
+      }
       if(message.data?.kind==='field-result'){
         controlled ||= reactionAudience(world, actors, context);
         const t=controlled.get(message.data.tokenId);

@@ -1,0 +1,28 @@
+{
+  "id": "kit-bazaar-roof",
+  "purpose": "红幌茶肆庑顶",
+  "material": "brick",
+  "source": "素材库/兰州坊市外观/v1/tea-roof.png",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    8.4,
+    7.4667
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "sourceSha256": "bbb0f88368dd45024a3ad458b0c7868d7be7c6a394c4e8f962d5927fa1608bb5",
+  "sourceFrame": [
+    0,
+    61,
+    1340,
+    1011
+  ],
+  "state": "static",
+  "sha256": "a15b13fdfdc61b5f6cd29209ea6d95f772f21ce9169d6e813414bc6fedba34bc"
+}

@@ -1,3 +1,4 @@
+import {bindMovementId} from '../src/movement/operation-id.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -68,7 +69,7 @@ async function observer(host,login){
       }
     },
     move(snap,point){
-      const {id,x,y,elevationMeters}=tok(snap),operationId=randomUUID();
+      const {id,x,y,elevationMeters}=tok(snap),operationId=bindMovementId(snap.revision,randomUUID());
       const context={operationId,sceneId,worldId:world(snap).id};
       const writes=worldOperationsToDocumentWrites([{type:'token.movePath',payload:{sceneId,tokenId:id,tokenIds:[id],
         method:'drag',movementMode:'walk',expectedOrigins:{[id]:{x,y,elevationMeters}},waypoints:[point]}}],context);

@@ -1,0 +1,13 @@
+{
+  "rain": {
+    "name": "雨后",
+    "revision": 1,
+    "replace": {
+      "L2-01": "l1-forest",
+      "L2-02": "l1-mud",
+      "L2-03": "l1-keep",
+      "v4-l2-quay": "l1-paving",
+      "l1-sand": "l1-scree"
+    }
+  }
+}

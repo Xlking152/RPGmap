@@ -1,3 +1,4 @@
+import {changedOpenings} from '../engine/opening-support.js';
 import { attackAreaToPolygon, pointInPolygon } from '../engine/geometry.js';
 import { commitDamageEvent, commitProgressiveDamageEvent, createDamagePreview, deriveSceneState } from '../engine/state.js';
 import { resolveTokenFloorId, resolveFloorZRange, zRangeCoversElevation } from '../engine/floors.js';
@@ -94,6 +95,10 @@ export function previewSceneArea(scene, map, area, floorId) {
   const polygon = attackAreaToPolygon(resolved);
   const floors = playableFloors(map);
   const derived = floors.length > 1 || event ? deriveSceneState(next.sceneEvents) : {};
+  if(event){
+    const openings=changedOpenings(map,deriveSceneState(before.sceneEvents),derived);
+    if(openings.length)preview.featureIds=[...new Set([...(preview.featureIds||[]),...openings])];
+  }
   if(event&&walls.length)event=captureWallCuts(event,walls,derived);
   const review = [];
   let beforeWall, afterWall;

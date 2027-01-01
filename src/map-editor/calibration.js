@@ -61,6 +61,10 @@ export function snapToImage(layer, point, delta = false) {
 export function frameOnMap(layer, asset, grid) {
   const corners = frameCorners(layer,asset);
   const shifts = [0,1].map(i => Math.max(0,-Math.min(...corners.map(p => p[i]))));
+  if (grid.extentMeters) {
+    const extentMeters=grid.extentMeters.map((n,i)=>Math.max(n,Math.ceil((shifts[i]+Math.max(...corners.map(p=>p[i]))-1e-7)*1000)/1000));
+    return {layer:{...layer,x:round(layer.x+shifts[0]),y:round(layer.y+shifts[1])},grid:{...grid,extentMeters}};
+  }
   const [cols,rows] = [0,1].map(i => Math.max(i ? grid.rows : grid.cols,
     Math.ceil((shifts[i]+Math.max(...corners.map(p => p[i]))-1e-7)/grid.meters)));
   if (cols > 256 || rows > 256) throw new Error('整图超过 256 格，请调整格距、标定长度或选择允许裁切。');

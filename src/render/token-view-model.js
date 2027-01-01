@@ -25,12 +25,17 @@ export function actorDisplayForm(actor, { ruleset } = {}) {
 // Reserve screen cells, not map space. The primary selection always claims its
 // name and bar first. Never measure hundreds of live Leaflet nodes for a zoom.
 export function crowdedTokenDetails(models, primary, selected, project, stacks = null) {
+  const projected=new Map();
+  let bucket=144;
+  for(const [id,m] of models)if(m.audienceVisibility!=='vague'){
+    const p=project(m);projected.set(id,p);bucket=Math.max(bucket,p.size||0);
+  }
   const cells = new Set(), hidden = new Set(), portraits = new Map();
   for (const id of new Set([primary,...selected,...models.keys()])) {
     const model = models.get(id);
     if (!model) continue;
     if (model.audienceVisibility === 'vague') { hidden.add(id); continue; }
-    const {x,y,size} = project(model);
+    const {x,y,size} = projected.get(id);
     const w = Math.max(31, size*.56, Math.min(76, model.name.length*6 + (model.elevationMeters ? 31 : 8)));
     const h = size/2 + 29;
     const area = [];
@@ -42,7 +47,7 @@ export function crowdedTokenDetails(models, primary, selected, project, stacks =
     if (!stacks) continue;
     // Labels are wider than portraits. Bucket portraits separately at their
     // maximum on-screen diameter; a 500-token stack still uses one anchor.
-    const cell = Math.floor(x/144)*1e6 + Math.floor(y/144);
+    const cell = Math.floor(x/bucket)*1e6 + Math.floor(y/bucket);
     const owner = portraits.get(cell)?.find(p => Math.hypot(x-p.x,y-p.y) < (size+p.size)/2);
     if (owner) {
       if (!stacks.has(owner.id)) stacks.set(owner.id, [owner.id]);

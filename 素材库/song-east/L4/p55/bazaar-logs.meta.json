@@ -1,0 +1,28 @@
+{
+  "id": "kit-bazaar-logs",
+  "purpose": "修造木料",
+  "material": "wood",
+  "source": "素材库/兰州坊市外观/v1/landmark.png",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    1.2733,
+    1.2333
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "sourceSha256": "4de8cb1c824563ef1a384333ac5d1eab01ab4a2f09b173751813a6845e19f6f6",
+  "sourceFrame": [
+    847,
+    842,
+    391,
+    381
+  ],
+  "state": "static",
+  "sha256": "db7c84c94fc5849f7fc3206aa7f9626195a09f7ec81358b93bd22bf46e46c9be"
+}

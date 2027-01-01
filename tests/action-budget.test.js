@@ -470,6 +470,8 @@ test('only the matching single melee strike can use a full action follow-up, onc
   assert.equal(inspectTurnAction(value.state, id, 'standard', target).kind, 'standard');
   act('full');
   assert.throws(() => act('standard'), insufficient);
+  assert.throws(()=>move(value,3),{code:'combat_turn_locked'});
+  combatOf(value.state).turnIndex=combatOf(value.state).combatants.findIndex(t=>t.tokenId===id);
   move(value, 3);
   assert.equal(act('standard').kind, 'includedAttack');
   assert.equal(refundTurnAction(value.state, prior), false);
@@ -519,6 +521,8 @@ test('gaining haste after crossing the first speed cannot recover the standard a
   nextTurn(combatOf(value.state));
   assert.equal(budget(value.state).standard, 1);
   assert.equal(budget(value.state).remainingMeters, 36);
+  assert.throws(()=>move(value,3),{code:'combat_turn_locked'});
+  combatOf(value.state).turnIndex=combatOf(value.state).combatants.findIndex(t=>t.tokenId===id);
   move(value, 3);
   assert.equal(budget(value.state).standard, 1);
   assert.equal(budget(value.state).remainingMeters, 33);
@@ -687,4 +691,50 @@ test('undo restores the prior movement receipt without a second charge and GM co
   assert.equal(preview(value, 1, { operationType: 'token.forcedMove' }).valid, true);
   combatOf(value.state).state = 'setup';
   assert.equal(preview(value, 45).valid, true);
+});
+
+test('B25 mode boundaries, permissions and combat hard limits',()=>{
+ const patch=explorationMode=>({type:'scene.settings.patch',payload:{sceneId:'arena',patch:{explorationMode}}});
+ for(const [mode,meters,ok] of [['free',18,true],['limited',8.99,true],['limited',9,true],['limited',9.01,false],['limited',0.01,false]]){
+   const value=fixture({cap:meters===0.01?0:9});
+   combatOf(value.state).state='inactive';
+   const {ctx}=value;
+   assert.throws(()=>applyWorldOperations(value.state,[patch(mode)],{...ctx,source:{role:'player',userId:'p'}}));
+   value.state=applyWorldOperations(value.state,[patch(mode)],ctx).state;
+   const before=structuredClone(value.state), v=preview(value,meters);
+   console.log({mode,meters,cost:v.costMeters,speed:v.speedMeters,ok:v.valid,code:v.code});
+   assert.equal(v.valid,ok);
+   if(ok){
+     move(value,meters);
+     assert(Math.abs(tokenOf(value.state).x-10-meters)<1e-6);
+     assert(Math.abs(tokenOf(value.state).movement.spentMeters-meters)<1e-6);
+   }else{
+     assert.throws(()=>move(value,meters));
+     assert.deepEqual(value.state,before);
+   }
+ }
+ const value=fixture();
+ sceneOf(value.state).settings.explorationMode='free';
+ assert.throws(()=>applyWorldOperations(value.state,[patch('free')],value.ctx),{code:'movement_policy_locked'});
+ assert.throws(()=>move(value,18.01));
+ move(value,18);
+ assert.equal(budget(value.state).remainingMeters,0);
+});
+test('B25 two members, stop after 6 if combat starts or party locks, stale retry rejected',()=>{
+ for(const reason of ['combat','lock']){
+ const {state,ctx}=fixture();
+ combatOf(state).state='inactive';
+ const step=(x,dx)=>({type:'token.movePath',payload:{sceneId:'arena',tokenId:id,tokenIds:[id,'first'],
+   expectedOrigins:{hero:{x,y:15},first:{x,y:10}},waypoints:[{x:x+dx,y:15}]}});
+ const first=applyWorldOperations(state,[step(10,6)],ctx);
+ console.log(JSON.stringify(first.results));
+ assert.throws(()=>applyWorldOperations(first.state,[step(10,6)],ctx),{code:'entity_conflict'});
+ const next=first.state;
+ if(reason==='combat')combatOf(next).state='active';
+ else sceneOf(next).settings.partyMovementLocked=true;
+ const before=structuredClone(next);
+ assert.throws(()=>applyWorldOperations(next,[step(16,12)],reason==='combat'?ctx:{...ctx,source:{role:'player',userId:'p'}}));
+ assert.deepEqual(next,before);
+ assert.deepEqual(sceneOf(next).tokens.map(t=>t.x),[16,16,10]);
+ }
 });

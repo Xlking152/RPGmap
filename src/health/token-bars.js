@@ -1,3 +1,4 @@
+import {pixelsPerMeter,viewMetrics} from '../engine/view-metrics.js';
 import { rulePanel } from '../ruleset/interface.js';
 import { escapeHtml } from '../ui/html.js';
 import { collectHudResources, readPath } from '../ui/combat-hud-resources.js';
@@ -86,11 +87,7 @@ export function createHealthTokenBars() {
       let destroyed = false;
       const off = [];
 
-      function pixelsPerMeter() {
-        const origin = api.map.latLngToContainerPoint(worldToLatLng({ x: 0, y: 0 }, api.mapPackage.height));
-        const unit = api.map.latLngToContainerPoint(worldToLatLng({ x: 1, y: 0 }, api.mapPackage.height));
-        return Math.hypot(unit.x - origin.x, unit.y - origin.y) || 1;
-      }
+
 
       function removeToken(tokenId) {
         const id = String(tokenId || '');
@@ -138,7 +135,7 @@ export function createHealthTokenBars() {
         const html = barHtml(health, projected ? null : api.ruleset);
         const resource = resourceHtml(token, id);
         if (!html && !resource) { removeToken(id); return; }
-        const tokenPixels = Math.max(44, Math.min(144, tokenDiameterMeters(token) * pixelsPerMeter()));
+        const tokenPixels = Math.max(44, tokenDiameterMeters(token) * pixelsPerMeter(api));
         const barWidth = Math.max(58, Math.min(160, tokenPixels * 1.1));
         const point = worldToLatLng({ x, y }, api.mapPackage.height);
         const signature = `${tokenPixels}:${barWidth}:${html}:${resource}`;

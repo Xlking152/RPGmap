@@ -1,6 +1,7 @@
 {
   "name": "rpgmap",
   "version": "4.4.1",
+  "developmentVersion": "4.5.0",
   "description": "RPGmap desktop tactical map application",
   "author": "Xlking152",
   "main": "desktop/main.cjs",
@@ -14,6 +15,8 @@
     "check:desktop": "node scripts/verify-desktop-package.mjs",
     "package:release": "node scripts/desktop-release.mjs assemble",
     "check:release": "node scripts/desktop-release.mjs verify",
+    "maps:studio": "node scripts/map-studio/cli.mjs",
+    "preview:maps": "node scripts/check-development-maps.mjs",
     "export:maps": "node scripts/export-map-packages.mjs --all-bundled",
     "export:rulesets": "node scripts/export-ruleset-packages.mjs",
     "mcp": "node mcp/src/stdio.mjs",

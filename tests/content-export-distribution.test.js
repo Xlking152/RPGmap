@@ -18,7 +18,7 @@ for (const fixtures of [false, true]) {
     const directory = await mkdtemp(path.join(tmpdir(), 'rpgmap-content-export-'));
     try {
       const args = ['--out', directory, ...(fixtures ? ['--fixtures'] : [])];
-      await run(process.execPath, ['scripts/export-map-packages.mjs', ...args], { cwd: root, windowsHide: true });
+      await run(process.execPath, ['scripts/export-map-packages.mjs', '--map-version', '1.2.0', ...args], { cwd: root, windowsHide: true });
       await run(process.execPath, ['scripts/export-ruleset-packages.mjs', ...args], { cwd: root, windowsHide: true });
       const names = (await readdir(directory)).sort();
       assert.deepEqual(names, ['北宋兰州城-1.2.0.rpgmap', '地图打包记录.json', '无限规则-1.1.0.rpgrules', 'PF1e-1.0.0.rpgrules', '规则打包记录.json', ...(fixtures ? ['fixtures'] : [])].sort());
@@ -45,7 +45,7 @@ test('browser benchmarks find the production export without a private map-path o
   const directory = await mkdtemp(path.join(tmpdir(), 'rpgmap-export-benchmark-'));
   try {
     const output = path.join(directory, 'artifact', 'content-packages');
-    await run(process.execPath, ['scripts/export-map-packages.mjs', '--out', output], { cwd: root, windowsHide: true });
+    await run(process.execPath, ['scripts/export-map-packages.mjs', '--map-version', '1.2.0', '--out', output], { cwd: root, windowsHide: true });
     await writeFile(path.join(directory, 'package.json'), JSON.stringify({ version: '3.2.0' }));
     const result = await installBrowserBenchmarkMap(directory, path.join(directory, 'UserData'), { archivePath: null });
     assert.equal(result.path, path.join(output, '北宋兰州城-1.2.0.rpgmap'));

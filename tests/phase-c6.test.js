@@ -1,3 +1,4 @@
+import {bindMovementId, movementKind} from '../src/movement/operation-id.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -726,8 +727,9 @@ test('Server Phase C.6: resource consumption, insufficient_resource block, gm-re
         ws.send(JSON.stringify({ type: 'world.snapshot.request' }));
         return p;
       };
-      const sendOp = async (ws, opId, ops) => {
+      const sendOp = async (ws, nonce, ops) => {
         const snap = await snapshot(ws);
+        const opId = movementKind(ops) === 'ordinary' ? bindMovementId(snap.revision, nonce) : nonce;
         const ackP = receive(ws, m => m.operationId === opId && (m.type === 'world.operation.ack' || m.type === 'world.operation.denied'));
         ws.send(JSON.stringify({ type: 'world.operation', operationId: opId, baseRevision: snap.revision, operations: ops }));
         const ack = await ackP;
@@ -879,8 +881,9 @@ test('Server Phase C.6: resource consumption, insufficient_resource block, gm-re
       const payload = { sceneId, resolutionId: 'c6-spell-1', casterTokenId: 'tok-wiz', spellId: 'pf1e-shield' };
       const quick = { type: 'scene.spell.cast', payload };
       const cancel = { type: 'scene.spell.undo', payload: { sceneId, resolutionId: payload.resolutionId } };
-      const deny = async (operationId, operation, code) => {
+      const deny = async (nonce, operation, code) => {
         const snap = await snapshot(player);
+        const operationId = movementKind([operation]) === 'ordinary' ? bindMovementId(snap.revision, nonce) : nonce;
         const result = receive(player, m => m.operationId === operationId && m.type.startsWith('world.operation.'));
         player.send(JSON.stringify({ type: 'world.operation', operationId, baseRevision: snap.revision, operations: [operation] }));
         const denial = await result;

@@ -50,7 +50,7 @@ function projectedState(sourceTokenId = 'scout') {
 }
 
 function welcome(state, revision, resumeAccepted = false) {
-  return { type: 'welcome', capabilities: { occlusion: 1 }, operationSchema: WORLD_OPERATION_SCHEMA_VERSION,
+  return { type: 'welcome', capabilities: { occlusion: 1, sizeProfileVersion: 2, movementRevision: 1 }, operationSchema: WORLD_OPERATION_SCHEMA_VERSION,
     statusSchema: STATUS_SCHEMA_VERSION, accessSchema: ACCESS_SCHEMA_VERSION, resumeAccepted,
     world: { state, revision }, audienceRevision: 0, audienceFingerprint: 'confirmed-audience',
     session: { id: 'session', userId: 'player', name: 'Player', role: 'player', identityStatus: 'active' },
@@ -374,9 +374,9 @@ for (const handoff of ['reconnect', 'scene.design']) test(`${handoff} never repl
   const client = await runtime(t), first = FakeWebSocket.instances.at(-1);
   let reloads = 0;
   client.view.location.reload = () => { reloads++; };
-  const firstFailure = assert.rejects(submitMove(client, 'stale-move'), { code: 'map_design_changed' });
-  const secondFailure = assert.rejects(submitMove(client, 'queued-move'), { code: 'map_design_changed' });
-  assert.deepEqual(documentRequests(first).map(m => [m.operationId, m.baseRevision]), [['stale-move', 4]]);
+  const firstFailure = assert.rejects(submitMove(client, 'mv1.4.stale-move'), { code: 'map_design_changed' });
+  const secondFailure = assert.rejects(submitMove(client, 'mv1.4.queued-move'), { code: 'map_design_changed' });
+  assert.deepEqual(documentRequests(first).map(m => [m.operationId, m.baseRevision]), [['mv1.4.stale-move', 4]]);
   const next = revisedMap(client);
   const socket = handoff === 'reconnect' ? client.reconnect() : first;
   let listenerFailure;
@@ -402,7 +402,7 @@ for (const handoff of ['reconnect', 'scene.design']) test(`${handoff} never repl
 
 for (const resumed of [false, true]) test(`a same-map ${resumed ? 'resume' : 'reconnect'} can still recover an unconfirmed move by its original ID`, async t => {
   const client = await runtime(t);
-  const move = submitMove(client, 'same-map');
+  const move = submitMove(client, 'mv1.4.same-map');
   const socket = client.reconnect();
   if (resumed) {
     await socket.receive(welcome(null, 5, true));
@@ -410,14 +410,14 @@ for (const resumed of [false, true]) test(`a same-map ${resumed ? 'resume' : 're
     assert.deepEqual(documentRequests(socket), []);
     await socket.receive({ type: 'resume.complete', revision: 5, audienceRevision: 0 });
   } else await socket.receive(welcome(client.state, 5));
-  assert.deepEqual(documentRequests(socket).map(m => [m.operationId, m.baseRevision]), [['same-map', 5]]);
-  await confirmRequest(socket, client, 'same-map', 6);
+  assert.deepEqual(documentRequests(socket).map(m => [m.operationId, m.baseRevision]), [['mv1.4.same-map', 4]]);
+  await confirmRequest(socket, client, 'mv1.4.same-map', 6);
   assert.equal((await move).revision, 6);
 });
 
 test('a resume waits for all missed commits before retransmission, including a later map switch', async t => {
   const client = await runtime(t);
-  const cancelled = assert.rejects(submitMove(client, 'stale-move'), { code: 'map_design_changed' });
+  const cancelled = assert.rejects(submitMove(client, 'mv1.4.stale-move'), { code: 'map_design_changed' });
   const socket = client.reconnect();
   await socket.receive(welcome(null, 6, true));
   await confirmRequest(socket, client, 'unrelated', 5, state => { state.preferences.worldV2.scenes[0].tokens[1].x++; });
@@ -433,13 +433,13 @@ test('a resume waits for all missed commits before retransmission, including a l
 test('a design change for another party leaves the current map and its operation channel live', async t => {
   const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
   client.view.location.reload = () => assert.fail('unaffected map reloaded');
-  const move = submitMove(client, 'our-move');
-  const queued = submitMove(client, 'next-move');
+  const move = submitMove(client, 'mv1.4.our-move');
+  const queued = submitMove(client, 'mv1.4.next-move');
   await socket.receive({ type: 'audience.snapshot', audienceRevision: 1, revision: 5, reason: 'scene.design', state: client.state });
-  await confirmRequest(socket, client, 'our-move', 6);
+  await confirmRequest(socket, client, 'mv1.4.our-move', 6);
   assert.equal((await move).revision, 6);
-  assert.deepEqual(documentRequests(socket).map(m => [m.operationId, m.baseRevision]), [['our-move', 4], ['next-move', 6]]);
-  await confirmRequest(socket, client, 'next-move', 7);
+  assert.deepEqual(documentRequests(socket).map(m => [m.operationId, m.baseRevision]), [['mv1.4.our-move', 4], ['mv1.4.next-move', 4]]);
+  await confirmRequest(socket, client, 'mv1.4.next-move', 7);
   assert.equal((await queued).revision, 7);
 });
 
@@ -449,7 +449,7 @@ test('an accepted scene switch keeps its own receipt and a cast reply while canc
   const castId = socket.messages.at(-1).operationId;
   const switched = client.api.multiplayer.performOperations([{ type: 'scene.activate', payload: { sceneId: 'other' } }],
     { requestedOperationId: 'go-to-other' });
-  const cancelled = assert.rejects(submitMove(client, 'queued-move'), { code: 'map_design_changed' });
+  const cancelled = assert.rejects(submitMove(client, 'mv1.4.queued-move'), { code: 'map_design_changed' });
   const next = structuredClone(client.state), world = next.preferences.worldV2;
   world.scenes.push({ ...structuredClone(world.scenes[0]), id: 'other', mapPackage: { id: 'other-map', version: '1' } });
   world.activeSceneId = 'other';
@@ -467,12 +467,12 @@ test('an accepted scene switch keeps its own receipt and a cast reply while canc
 
 test('a durable ACK before disconnect is preserved if the next snapshot needs a new map', async t => {
   const client = await runtime(t), first = FakeWebSocket.instances.at(-1);
-  const result = submitMove(client, 'already-recorded');
+  const result = submitMove(client, 'mv1.4.already-recorded');
   const results = [{ action: 'token.move', tokenId: 'scout' }];
-  await first.receive({ type: 'document.batch.ack', operationId: 'already-recorded', revision: 5, results });
+  await first.receive({ type: 'document.batch.ack', operationId: 'mv1.4.already-recorded', revision: 5, results });
   const socket = client.reconnect();
   await socket.receive(welcome(revisedMap(client), 6));
-  assert.deepEqual(await result, { operationId: 'already-recorded', revision: 5, results });
+  assert.deepEqual(await result, { operationId: 'mv1.4.already-recorded', revision: 5, results });
   assert.deepEqual(documentRequests(socket), []);
 });
 
@@ -732,9 +732,10 @@ for (const operations of [
   [{ type: 'actor.upsert', payload: { actor: { id: 'actor', name: 'Replacement' } } }],
 ]) test(`absolute, movement or mixed ${operations.at(-1).type} intents never automatically retry`, async t => {
   const client = await runtime(t), socket = FakeWebSocket.instances.at(-1);
-  const result = client.api.multiplayer.performOperations(operations, { requestedOperationId: 'unsafe-retry' });
+  const id = operations[0].type==='token.move' ? 'mv1.4.unsafe-retry' : 'unsafe-retry';
+  const result = client.api.multiplayer.performOperations(operations, { requestedOperationId: id });
   const rejected = assert.rejects(result, { code: 'revision_conflict' });
-  await socket.receive(revisionDenial('unsafe-retry', 5, client.state)); await rejected;
+  await socket.receive(revisionDenial(id, 5, client.state)); await rejected;
   assert.equal(documentRequests(socket).length, 1);
 });
 
@@ -773,4 +774,25 @@ test('disconnect while a conflict snapshot imports cancels the intent without re
   assert.equal(typeof completeImport, 'function');
   client.api.multiplayer.disconnect(); completeImport(); await settle(); await rejected;
   assert.equal(documentRequests(socket).length, 1);
+});
+
+test('B25 refuses resume to a host without the versioned size profile before any writes', async t => {
+  const r=await runtime(t);
+  const socket=r.reconnect();
+  const legacy=welcome(null,4,true);
+  delete legacy.capabilities.sizeProfileVersion;
+  await socket.receive(legacy);
+  assert.equal(r.api.multiplayer.getStatus().connected,false);
+  assert.deepEqual(socket.messages.map(m=>m.type),['hello']);
+});
+
+test('movement v1 requires a new preview after an old request or incompatible reconnect', async t => {
+  const client=await runtime(t);
+  await assert.rejects(submitMove(client,'part-0'),{code:'movement_revision_required'});
+  assert.deepEqual(documentRequests(FakeWebSocket.instances.at(-1)),[]);
+  const sock=client.reconnect(), legacy=welcome(client.state,5);
+  delete legacy.capabilities.movementRevision;
+  await sock.receive(legacy);
+  await assert.rejects(submitMove(client,null),{code:'movement_revision_required'});
+  assert.deepEqual(documentRequests(sock),[]);
 });

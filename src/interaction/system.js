@@ -1,3 +1,7 @@
+import {validateDoorInteraction,isDoorOpenable} from './door-authority.js';
+import {sceneVisionContext} from '../vision/context.js';
+import {resolveSceneAmbientMode} from '../vision/lighting-model.js';
+import {isPointVisibleInFvttLighting} from '../vision/lighting-composer.js';
 import { latLngToWorld } from '../engine/geometry.js';
 import { inspectableFeaturesAtPoint } from '../engine/feature-selection.js';
 import { readRuntimeState } from '../engine/state-access.js';
@@ -27,6 +31,7 @@ function installStyles(documentNode) {
   const style = documentNode.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
+    .interaction-hover { filter:drop-shadow(0 0 2px #e8c67e); }
     [data-feature-id].interaction-open:not([data-opening-state]) { opacity:.68; }
     [data-feature-id].interaction-closed { opacity:1; }
     [data-opening-skin] > :not([data-opening-art],[data-damage-mark]) { opacity:0; }
@@ -107,6 +112,13 @@ export function createFeatureInteractionSystem() {
       installStyles(documentNode);
 
       let selectedFeatureId = null;
+      let inspectionPoint = null;
+      const inspectingAsPlayer = () => ['player','spectator'].includes(api.multiplayer?.getCapabilities?.()?.role)
+        || Boolean(api.vision?.getSource?.());
+      function inspectionTargets(point) {
+        inspectionPoint=point;
+        return inspectableFeaturesAtPoint(point,api.mapPackage.features||[]).filter(discovered);
+      }
       let destroyed = false;
       let visualRevision = null;
       let inspectionContext = null;
@@ -247,7 +259,17 @@ export function createFeatureInteractionSystem() {
       function actionsForFeature(featureId, context = {}) {
         const tokenId = context.tokenId ?? selectedTokenId();
         return operations.actionsForFeature(featureId, { tokenId, readContext: context.readContext }).map(descriptor => {
-          const permission = actionPermission(descriptor.id, tokenId);
+          let permission = actionPermission(descriptor.id, tokenId);
+          if(descriptor.enabled && permission.ok && inspectingAsPlayer() && ['open','close'].includes(descriptor.id)){
+            const world=readRuntimeState(api).preferences?.worldV2;
+            const scene=world?.scenes?.find(s=>s.id===world.activeSceneId);
+            const feature=featureById(api.mapPackage,featureId);
+            if(scene && isDoorOpenable(feature)){
+              const answer=validateDoorInteraction({scene,feature,mapPackage:api.mapPackage,
+                token:scene.tokens.find(t=>t.id===tokenId),source:{role:'player'},action:descriptor.id});
+              if(!answer.valid)permission={ok:false,reason:answer.code==='door_locked'?'门已上锁':'当前角色无法接触这扇门'};
+            }
+          }
           return descriptor.enabled && !permission.ok
             ? Object.freeze({ ...descriptor, enabled: false, reason: permission.reason })
             : descriptor;
@@ -311,7 +333,7 @@ export function createFeatureInteractionSystem() {
         const advanced = createElement(documentNode, 'details', 'ui-token-debug');
         advanced.dataset.featureTechnical = '';
         advanced.open = Boolean(keepAdvanced);
-        advanced.append(createElement(documentNode, 'summary', '', '地物参数'));
+        advanced.append(createElement(documentNode, 'summary', '', '详情与地物参数'));
         if (api.occlusionEditor?.canEdit()) {
           const editOcclusion = createElement(documentNode, 'button', 'small-button', '编辑遮挡标签与轮廓');
           editOcclusion.type = 'button';
@@ -334,7 +356,12 @@ export function createFeatureInteractionSystem() {
         }
 
         const feature = featureById(api.mapPackage, selectedFeatureId);
-        if (!feature) { inspectionContext = renderedContext; return; }
+        if(inspectingAsPlayer() && (api.vision || feature?.hidden || feature?.visibility?.mode) && !discovered(feature)){
+          selectedFeatureId=null;
+          inspectionContext=null;
+          return;
+        }
+        if (!feature || prepared.missing.has(feature.id)) { inspectionContext = renderedContext; return; }
         const featureState = getFeatureRuntimeState(prepared.state, feature, prepared.derivedScene);
         const heading = createElement(documentNode, 'div', 'feature-heading');
         const openable = canOpen(feature);
@@ -347,13 +374,32 @@ export function createFeatureInteractionSystem() {
           createElement(documentNode, 'span', `feature-status ${featureState?.status || 'intact'}`, label),
         );
         const actions = createElement(documentNode, 'div', 'button-row');
+        if(inspectionPoint && !featureState.destroyed){
+          const choices=inspectionTargets(inspectionPoint);
+          if(choices.length>1 && choices.some(f=>f.id===feature.id)){
+            const select=createElement(documentNode,'select','wide');
+            select.setAttribute('aria-label','选择重叠物件');
+            for(const f of choices){
+              const opt=createElement(documentNode,'option','',f.name||f.id);
+              opt.value=f.id; opt.selected=f.id===feature.id; select.append(opt);
+            }
+            select.addEventListener('change',()=>{
+              if(inspectionTargets(inspectionPoint).some(f=>f.id===select.value))api.selectFeature(select.value);
+            });
+            section.append(select);
+          }
+        }
         section.append(heading, actions);
+        const material=feature.material||feature.destructible?.material;
+        if(material)section.append(createElement(documentNode,'p','','材质 · '+material));
 
         const details = createElement(documentNode, 'dl', 'feature-details');
         const center = Array.isArray(feature.center) ? feature.center : [0, 0];
         const rows = [
           ['类别', featureCategoryLabel(api.mapPackage, feature)],
           ['地物类型', featureSubtypeLabel(api.mapPackage, feature)],
+          ['楼层', api.mapPackage.floors?.find(f=>f.id===feature.floorId)?.label||feature.floorId||'地面'],
+          ...(!inspectingAsPlayer() && feature.interaction?.hostFeatureId ? [['宿主墙',feature.interaction.hostFeatureId]] : []),
           ['对象 ID', feature.id],
           ['中心坐标', `x ${Number(center[0]).toFixed(1)} · y ${Number(center[1]).toFixed(1)}`],
         ];
@@ -363,40 +409,98 @@ export function createFeatureInteractionSystem() {
         if (openable && featureState?.damaged && !featureState?.destroyed) heading.append(createElement(documentNode, 'span', 'feature-status damaged', condition));
         advanced.append(details);
 
-        const extraRows = [...featureDetailRows(api.mapPackage, feature)];
-        const entranceText = featureEntranceText(feature);
-        if (entranceText) extraRows.push({ label: '入口', value: entranceText });
-        if (extraRows.length) {
-          const extra = createElement(documentNode, 'div', 'feature-generic-details');
-          extra.append(createElement(documentNode, 'h3', '', '地物详情'));
-          for (const row of extraRows) {
-            const item = createElement(documentNode, 'div', 'feature-detail-row');
-            item.append(createElement(documentNode, 'strong', '', row.label), createElement(documentNode, 'span', '', row.value));
-            extra.append(item);
+        const loadDetails = () => {
+          if(inspectingAsPlayer() && (openable || feature.category==='window' || feature.kind==='window'))return;
+          const extraRows = [...featureDetailRows(api.mapPackage, feature)];
+          const entranceText = featureEntranceText(feature);
+          if (entranceText) extraRows.push({ label: '入口', value: entranceText });
+          if (extraRows.length) {
+            const extra = createElement(documentNode, 'div', 'feature-generic-details');
+            extra.append(createElement(documentNode, 'h3', '', '地物详情'));
+            for (const row of extraRows) {
+              const item = createElement(documentNode, 'div', 'feature-detail-row');
+              item.append(createElement(documentNode, 'strong', '', row.label), createElement(documentNode, 'span', '', row.value));
+              extra.append(item);
+            }
+            advanced.append(extra);
           }
-          section.append(extra);
-        }
 
-        const occupants = tokensInsideFeature(api.tokens.list(), feature.id);
-        if (feature.capabilities?.enterable || occupants.length) {
-          const occupantSection = createElement(documentNode, 'div', 'feature-generic-occupants');
-          occupantSection.dataset.occupantSource = 'api.tokens.list+resolveActor';
-          occupantSection.append(createElement(documentNode, 'h3', '', `内部角色 · ${occupants.length}`));
-          if (!occupants.length) occupantSection.append(createElement(documentNode, 'div', 'empty-state compact', '当前无人'));
-          for (const token of occupants) {
-            const view = tokenDisplay(api, token);
-            const button = createElement(documentNode, 'button', 'occupant-button');
-            button.type = 'button';
-            button.dataset.tokenId = token.id;
-            button.title = view.synthetic ? '独立角色实例' : '共享角色棋子';
-            const copy = createElement(documentNode, 'span', 'feature-token-copy');
-            copy.append(createElement(documentNode, 'span', '', view.name));
-            if (view.synthetic) copy.append(createElement(documentNode, 'small', '', '独立实例'));
-            button.append(portrait(documentNode, view), copy);
-            button.addEventListener('click', () => api.selection?.replace?.([token.id], token.id));
-            occupantSection.append(button);
+          const occupants = tokensInsideFeature(api.tokens.list(), feature.id);
+          if (feature.capabilities?.enterable || occupants.length) {
+            const occupantSection = createElement(documentNode, 'div', 'feature-generic-occupants');
+            occupantSection.dataset.occupantSource = 'api.tokens.list+resolveActor';
+            occupantSection.append(createElement(documentNode, 'h3', '', `内部角色 · ${occupants.length}`));
+            if (!occupants.length) occupantSection.append(createElement(documentNode, 'div', 'empty-state compact', '当前无人'));
+            for (const token of occupants) {
+              const view = tokenDisplay(api, token);
+              const button = createElement(documentNode, 'button', 'occupant-button');
+              button.type = 'button';
+              button.dataset.tokenId = token.id;
+              button.title = view.synthetic ? '独立角色实例' : '共享角色棋子';
+              const copy = createElement(documentNode, 'span', 'feature-token-copy');
+              copy.append(createElement(documentNode, 'span', '', view.name));
+              if (view.synthetic) copy.append(createElement(documentNode, 'small', '', '独立实例'));
+              button.append(portrait(documentNode, view), copy);
+              button.addEventListener('click', () => api.selection?.replace?.([token.id], token.id));
+              occupantSection.append(button);
+            }
+            advanced.append(occupantSection);
           }
-          section.append(occupantSection);
+        };
+        if(advanced.open)loadDetails();
+        else advanced.addEventListener('toggle',()=>{if(advanced.open)loadDetails();},{once:true});
+        const tokenId=selectedTokenId();
+        if(tokenId && actionPermission('open',tokenId).ok && !featureState.destroyed){
+          const form=createElement(documentNode,'details','feature-request');
+          const description=createElement(documentNode,'input','wide');
+          description.placeholder='例如，把门板拆下来堵楼梯';
+          description.maxLength=400;
+          const choice=createElement(documentNode,'select','wide');
+          for(const [value,label] of [['feature','当前物件'],['point','指定地点'],['area','矩形选区']]){
+            const opt=createElement(documentNode,'option','',label);
+            opt.value=value;
+            choice.append(opt);
+          }
+          const coordinates=createElement(documentNode,'div','feature-coordinates');
+          const fields=['起点 X','起点 Y','终点 X','终点 Y'].map((label,i)=>{
+            const field=createElement(documentNode,'input','wide');
+            field.type='number';
+            field.step='any';
+            field.min='0';
+            field.max=String(i%2?api.mapPackage.height:api.mapPackage.width);
+            field.value=String(center[i%2]+(i>=2?1:0));
+            field.setAttribute('aria-label',label);
+            const row=createElement(documentNode,'label','',label);
+            row.append(field);
+            coordinates.append(row);
+            return {field,row};
+          });
+          const updateFields=()=>fields.forEach(({row},i)=>{
+            row.hidden=choice.value==='feature'||(choice.value==='point'&&i>=2);
+          });
+          choice.addEventListener('change',updateFields);
+          const send=createElement(documentNode,'button','small-button','提交给 GM（不扣费）');
+          send.type='button';
+          const world=prepared.state.preferences.worldV2;
+          const requestId=globalThis.crypto.randomUUID?.()||
+            Array.from(globalThis.crypto.getRandomValues(new Uint32Array(4))).join('-');
+          send.addEventListener('click',async()=>{
+            if(send.disabled || !description.value.trim())return;
+            send.disabled=true;
+            try{
+              const [x,y,x2,y2]=fields.map(({field})=>field.valueAsNumber);
+              if(choice.value==='area'&&(x===x2||y===y2))throw Error('请指定矩形的两个对角点');
+              const target=choice.value==='feature'?{featureId:feature.id}:choice.value==='point'?
+                {x,y}:{points:[{x,y},{x:x2,y},{x:x2,y:y2},{x,y:y2}]};
+              const result=await api.world.performOperations([{type:'scene.freeAction',payload:{
+                worldId:world.id,sceneId:world.activeSceneId,tokenId,requestId,action:'request',text:description.value,target}}]);
+              if(result?.ok===false)throw Error(result.message||'申请未提交');
+              send.textContent='已提交';
+            }catch(e){send.disabled=false;api.showToast?.(e.message,'error');}
+          });
+          form.append(createElement(documentNode,'summary','','自由行动'),choice,coordinates,description,send);
+          updateFields();
+          section.append(form);
         }
 
         const focus = createElement(documentNode, 'button', 'small-button');
@@ -473,7 +577,7 @@ export function createFeatureInteractionSystem() {
       }
 
       const interaction = Object.freeze({
-        tokenFirst: true,
+        tokenFirst: true, inspectionTargets, discovered,
         actionsForFeature,
         damagedObjectsPanel: () => renderDamagedObjects(operations.readContext()),
         execute,
@@ -499,12 +603,53 @@ export function createFeatureInteractionSystem() {
       api.interaction = interaction;
       createOcclusionEditor(api);
 
+      function discovered(feature){
+        if(!feature || operations.readContext().missing.has(feature.id))return false;
+        if(inspectingAsPlayer() && (feature.hidden || (feature.visibility?.mode??'public')!=='public'))return false;
+        const floor=api.floors?.getActiveFloorId?.();
+        if(floor && feature.floorId && floor!==feature.floorId)return false;
+        const world=readRuntimeState(api).preferences?.worldV2;
+        const scene=world?.scenes?.find(s=>s.id===world.activeSceneId);
+        if(!scene)return !inspectingAsPlayer();
+        const source=api.vision?.getSource?.();
+        if(!source)return !inspectingAsPlayer();
+        const t=scene.tokens.find(t=>t.id===source),eye=api.vision.getVisibleRegion?.();
+        if(!t||!feature.center||!eye)return false;
+        const [x,y]=feature.center,scale=api.mapPackage.metersPerUnit||1;
+        return Math.hypot(x-t.x,y-t.y)*scale<=(eye.preciseRangeMeters??eye.rangeMeters??0) &&
+          isPointVisibleInFvttLighting({...sceneVisionContext(api.mapPackage,scene,null,{floorId:floor,world}),
+            observer:t,target:{x,y,floorId:t.floorId,elevationMeters:t.elevationMeters},
+            ambientMode:resolveSceneAmbientMode(scene),metersPerUnit:scale});
+      }
+      let hover;
+      const clearHover=()=>{hover?.classList.remove('interaction-hover');hover=null;};
+      const highlight=e=>{
+        clearHover();
+        if(!['pan','inspect'].includes(api.getTool?.()))return;
+        const node=e.target.closest?.('[data-feature-id]');
+        if(node && discovered(featureById(api.mapPackage,node.dataset.featureId))){
+          hover=node;node.classList.add('interaction-hover');
+        }
+      };
+      mapElement?.addEventListener?.('pointerover',highlight);
+      mapElement?.addEventListener?.('pointerout',clearHover);
+      off.push(api.on?.('tool:change',()=>{
+        clearHover();
+        if(!panel)return;
+        const aiming=['aoe','action-aim'].includes(api.getTool?.());
+        if(panel.hidden&&!aiming){
+          const f=featureById(api.mapPackage,selectedFeatureId);
+          if(!discovered(f)||operations.stateForFeature(f.id)?.destroyed)selectedFeatureId=null;
+          renderInspection();
+        }
+        panel.hidden=aiming;
+      }));
       const genericPanInspect = event => {
-        if (api.occlusionEditor?.active) return;
+        if (api.featureMapInspector || api.occlusionEditor?.active) return;
         const activeTool = shell?.querySelector?.('[data-tool].active')?.dataset?.tool;
         if (activeTool !== 'pan') return;
         const point = latLngToWorld(event.latlng, api.mapPackage.height);
-        const feature = inspectableFeaturesAtPoint(point, api.mapPackage.features || [])[0];
+        const feature = inspectionTargets(point)[0];
         if (!feature || String(feature.id) === String(selectedFeatureId)) return;
         api.selectFeature?.(feature.id);
       };
@@ -512,6 +657,7 @@ export function createFeatureInteractionSystem() {
 
       off.push(api.on?.('feature:select', event => {
         selectedFeatureId = event.detail?.id || null;
+        if(selectedFeatureId && inspectingAsPlayer() && !discovered(featureById(api.mapPackage,selectedFeatureId)))selectedFeatureId=null;
         if (selectedFeatureId) api.emit?.('interaction:inspect', snapshot(selectedFeatureId));
         renderInspection();
       }));
@@ -550,12 +696,15 @@ export function createFeatureInteractionSystem() {
         'token:create', 'token:delete', 'token:move', 'token:property-change',
         'status:change',
       ]) off.push(api.on?.(eventName, renderInspectionIfSelected));
-      off.push(api.on?.('multiplayer:capabilities', renderInspection));
+      for(const eventName of ['multiplayer:capabilities','vision:source-change','floor:change'])
+        off.push(api.on?.(eventName,()=>{clearHover();renderInspection();}));
       off.push(api.on?.('scene:damage', () => {
         void ejectDestroyedFeatureOccupants().finally(refreshCommitted);
       }));
       off.push(api.on?.('app:destroy', () => {
         destroyed = true;
+        mapElement?.removeEventListener?.('pointerover',highlight);
+        mapElement?.removeEventListener?.('pointerout',clearHover);
         operations.dispose();
         api.map?.off?.('click', genericPanInspect);
         off.splice(0).forEach(dispose => dispose?.());

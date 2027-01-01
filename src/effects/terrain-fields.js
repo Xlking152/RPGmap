@@ -104,11 +104,12 @@ export function createFieldLayer(map,mapPackage) {
   const brush=patch.getContext('2d');
   let data=[],viewKey='',model,fields,job,timer,mask,guard=false,zooming=false;
   let items=[],frames=0,playing=false,frame=0;
+  let painted=null,cropX=0,cropY=0;
   function stop(){
     win.clearTimeout(timer);playing=false;
   }
   function hide(){
-    stop();items=[];canvas.remove();
+    stop();items=[];painted=null;canvas.remove();
   }
   function tick(){
     const prefs=doc.documentElement.dataset;
@@ -167,7 +168,7 @@ export function createFieldLayer(map,mapPackage) {
       }
       brush.restore();
       c.globalAlpha=f.opacity;
-      c.drawImage(patch,0,0,w,h,left,top,w,h);
+      c.drawImage(patch,0,0,w,h,left-cropX,top-cropY,w,h);
       c.globalAlpha=1;
     }
     if(guard){
@@ -206,8 +207,10 @@ export function createFieldLayer(map,mapPackage) {
     const scale=map.getZoomScale(map.getZoom(),0),origin=map.latLngToLayerPoint({lat:mapPackage.height,lng:0});
     const offset=map.containerPointToLayerPoint([0,0]),size=map.getSize();
     const x=origin.x-offset.x,y=origin.y-offset.y;
-    if(canvas.width!==size.x)canvas.width=size.x;
-    if(canvas.height!==size.y)canvas.height=size.y;
+    if(guard){
+      if(canvas.width!==size.x)canvas.width=size.x;
+      if(canvas.height!==size.y)canvas.height=size.y;
+    }
     const box={minX:-x/scale,minY:-y/scale,maxX:(size.x-x)/scale,maxY:(size.y-y)/scale};
     const pitch=Math.max(36,Math.min(512,fieldPitch*scale/(mapPackage.metersPerUnit||1)));
     for(const f of data){
@@ -227,17 +230,43 @@ export function createFieldLayer(map,mapPackage) {
     const w=items.reduce((a,i)=>Math.max(a,i.w),0),h=items.reduce((a,i)=>Math.max(a,i.h),0);
     if(patch.width!==w)patch.width=w;
     if(patch.height!==h)patch.height=h;
-    canvas.style.left=offset.x+'px';canvas.style.top=offset.y+'px';
+    cropX=cropY=0;
+    if(!guard){
+      // Paint the same world-anchored pixels into the union of the visible
+      // patches. The observer mask always keeps its full viewport coordinates.
+      let right=0,bottom=0;
+      cropX=size.x;cropY=size.y;
+      for(const i of items){
+        cropX=Math.min(cropX,i.left);cropY=Math.min(cropY,i.top);
+        right=Math.max(right,i.left+i.w);bottom=Math.max(bottom,i.top+i.h);
+      }
+      if(canvas.width!==right-cropX)canvas.width=right-cropX;
+      if(canvas.height!==bottom-cropY)canvas.height=bottom-cropY;
+      if(items.length===data.length && cropX>0 && cropY>0 && right<size.x && bottom<size.y)
+        painted={origin,scale,left:offset.x+cropX,top:offset.y+cropY,right:offset.x+right,bottom:offset.y+bottom};
+    }
+    canvas.style.left=offset.x+cropX+'px';canvas.style.top=offset.y+cropY+'px';
     if(!canvas.parentNode)map.getPane('basePane').append(canvas);
     tick();
   }
   function request(){
-    stop();
+    painted=null;stop();
     if(!data.length||doc.hidden)return hide();
     if(!job)job=win.requestAnimationFrame(layout);
   }
   function pan(){
-    if(guard){mask=null;hide()}else request();
+    if(guard){mask=null;hide();return}
+    // Leaflet has already translated the pane. While *all* fields remain
+    // wholly on screen, only the original animation clock needs to repaint.
+    if(painted){
+      const o=map.latLngToLayerPoint({lat:mapPackage.height,lng:0});
+      const dp=map.containerPointToLayerPoint([0,0]),size=map.getSize();
+      if(o.x===painted.origin.x && o.y===painted.origin.y &&
+          painted.scale===map.getZoomScale(map.getZoom(),0) &&
+          dp.x<=painted.left && dp.y<=painted.top &&
+          dp.x+size.x>=painted.right && dp.y+size.y>=painted.bottom) return;
+    }
+    request();
   }
   function zoomStart(){zooming=true;hide()}
   function zoomEnd(){zooming=false;request()}

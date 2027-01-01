@@ -43,7 +43,7 @@ test('fingerprint validation rejects changed published content and mismatched ve
 test('default export builds the frozen 1.2.0 Lanzhou package with preview, 142 static assets and zero resident ambience', async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'rpgmap-map-version-'));
   try {
-    await run(process.execPath, ['scripts/export-map-packages.mjs', '--out', directory], { cwd: root, windowsHide: true });
+    await run(process.execPath, ['scripts/export-map-packages.mjs', '--map-version', '1.2.0', '--out', directory], { cwd: root, windowsHide: true });
     const bytes = await readFile(path.join(directory, '北宋兰州城-1.2.0.rpgmap'));
     assert.ok(bytes.length <= 7 * 1024 * 1024);
     const archive = inspectMapArchive(bytes);

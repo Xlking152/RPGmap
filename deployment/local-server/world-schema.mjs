@@ -307,8 +307,11 @@ function assertWorldStateStructure(value, documentCache = null) {
         if (!hasWorldV2 && token.characterId !== undefined && token.characterId !== null && String(token.characterId).trim() !== '') {
           id(token.characterId, `entitySystem.tokens[${index}].characterId`);
         }
-        if (token.diameterMeters !== undefined && ![1, 5, 10, 20].includes(Number(token.diameterMeters))) {
-          fail(`entitySystem.tokens[${index}].diameterMeters must be 1, 5, 10, or 20`);
+        // A raw pre-profile 0.5 is historical data. Its effective diameter
+        // remains 1 m. Never admit it as a new v2 size.
+        const historicalHalf = token.sizeProfileVersion == null && Number(token.diameterMeters) === 0.5;
+        if (token.diameterMeters !== undefined && !historicalHalf && ![1, 1.5, 5, 10, 20].includes(Number(token.diameterMeters))) {
+          fail(`entitySystem.tokens[${index}].diameterMeters must be 1, 1.5, 5, 10, or 20`);
         }
         documentCache?.stage('entityToken', token, hasWorldV2);
       }

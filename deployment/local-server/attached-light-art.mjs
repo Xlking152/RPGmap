@@ -11,12 +11,16 @@ import { contactShadow } from './stair-art.mjs';
 export const fixtureSheets=[iron,votive,...coast];
 
 export function attachedLampSources(map) {
-  const independent=free.packages.find(p=>sameSceneSource(map,p));
+  return fixtureBindings(row=>sameSceneSource(map,row));
+}
+
+export function fixtureBindings(matches) {
+  const independent=free.packages.find(matches);
   if (independent && free.policy==='appearance-only') return [{sheet:free,source:independent}];
   return fixtureSheets.flatMap(sheet=>{
     if (sheet.schemaVersion!==1 || sheet.kind!=='light' || sheet.policy!=='appearance-only' ||
         sheet.source!=='attached-feature') return [];
-    const source=sheet.packages.find(p=>sameSceneSource(map,p));
+    const source=sheet.packages.find(matches);
     return source ? [{sheet,source}] : [];
   });
 }

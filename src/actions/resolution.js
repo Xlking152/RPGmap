@@ -1,3 +1,4 @@
+import { assertMeleeReach } from './targeting.js';
 import { performActorOperation } from '../actor/model.js';
 import { refundTurnAction } from '../combat/action-budget.js';
 import { MAX_DEFINITIONS } from '../status/model.js';
@@ -37,8 +38,8 @@ function compactRoll(roll) {
     expression: String(roll.expression || roll.normalized || ''),
     normalized: String(roll.normalized || roll.expression || ''),
     total: Number.isFinite(Number(roll.total)) ? Number(roll.total) : 0,
-    rolls: Array.isArray(roll.rolls) ? roll.rolls.slice(0, 100) : [],
-    keptRolls: Array.isArray(roll.keptRolls) ? roll.keptRolls.slice(0, 100) : [],
+    rolls: Array.isArray(roll.rolls) ? roll.rolls.slice() : [],
+    keptRolls: Array.isArray(roll.keptRolls) ? roll.keptRolls.slice() : [],
     ...(roll.metamagic && { metamagic: clone(roll.metamagic) }),
     evaluation: roll.evaluation ? clone(roll.evaluation) : null,
   };
@@ -155,6 +156,7 @@ export function buildActionResolutionData(pipelineResult, {
     caster: caster ? clone(caster) : null,
     targeting: {
       mode: targeting?.mode || action.targeting.mode,
+      ...(Number.isFinite(targeting?.meleeReach)&&{meleeReach:targeting.meleeReach}),
       targetIds: Array.isArray(targeting?.targetIds) ? [...targeting.targetIds] : [],
       sizeMeters: action.targeting.sizeMeters,
       ...(targeting?.path && { path: clone(targeting.path) }),
@@ -996,6 +998,11 @@ export function applyActionResolutionToState(rawState, rawResolution, {
   const resolution = clone(rawResolution);
   if (resolution.reactionWindow || resolution.directWeapon || resolution.turnAction || resolution.mode === 'gm-review')
     checkResolutionBindings(scene, resolution);
+  if(Number.isFinite(resolution.targeting?.meleeReach)&&!resolution.reactionWindow?.countered){
+    const get=id=>scene.tokens.find(t=>t.id===id);
+    for(const t of resolution.targets)assertMeleeReach(scene,mapPackage,get(resolution.caster?.tokenId),
+      get(t.tokenId||t.targetId),resolution.targeting.meleeReach);
+  }
   closeReactionWindow(resolution);
   if (resolution.reactionWindow?.countered) {
     resolution.targets = [];

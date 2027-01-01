@@ -1,0 +1,28 @@
+{
+  "id": "kit-bazaar-grain",
+  "purpose": "粟米粮台",
+  "material": "wood",
+  "source": "素材库/兰州坊市外观/v1/courtyard.png",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    1.08,
+    1
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "sourceSha256": "32be9fa68abc3cec295a6fb2f3ba1d0e2a7d2fbee7cbbd900a1332985161d85e",
+  "sourceFrame": [
+    17,
+    659,
+    281,
+    261
+  ],
+  "state": "static",
+  "sha256": "e2a3b3c054cbc6047a4260b179efda8801c9416e302d5fb4fe3f102a4454da87"
+}

@@ -1,0 +1,1925 @@
+{
+  "id": "frontier-tavern-inn",
+  "name": "边境酒馆旅店",
+  "version": "1.1.0",
+  "theme": "classic-fantasy",
+  "gridCols": 24,
+  "gridRows": 18,
+  "gridSizeMeters": 1.5,
+  "pixelsPerGrid": 128,
+  "initialView": [
+    0,
+    0,
+    36,
+    27
+  ],
+  "lighting": {
+    "ambientMode": "bright",
+    "defaultMaxVisionMeters": 24
+  },
+  "lights": [
+    {
+      "id": "tavern-1f-hearth-light",
+      "name": "一层壁炉炉火",
+      "floorId": "L4-1",
+      "x": 19.6,
+      "y": 8,
+      "elevationMeters": 0.6,
+      "preset": "normal",
+      "radiusMeters": 12,
+      "rangeMeters": 12,
+      "intensity": 1.25,
+      "color": "#ff9e4a",
+      "state": "lit",
+      "brightRadiusMeters": 6,
+      "dimRadiusMeters": 12
+    },
+    {
+      "id": "tavern-1f-bar-light",
+      "name": "吧台油灯",
+      "floorId": "L4-1",
+      "x": 24.6,
+      "y": 10.8,
+      "elevationMeters": 1.2,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 1,
+      "color": "#ffd27f",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "tavern-1f-t1-light",
+      "name": "西南长桌烛台",
+      "floorId": "L4-1",
+      "x": 10.2,
+      "y": 15.3,
+      "elevationMeters": 0.9,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 0.9,
+      "color": "#ffd27f",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "tavern-1f-t2-light",
+      "name": "中南方桌烛台",
+      "floorId": "L4-1",
+      "x": 14.7,
+      "y": 15.3,
+      "elevationMeters": 0.9,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 0.9,
+      "color": "#ffd27f",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "tavern-1f-t5-light",
+      "name": "壁炉大厅圆桌烛台",
+      "floorId": "L4-1",
+      "x": 20.3,
+      "y": 14.3,
+      "elevationMeters": 0.9,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 0.95,
+      "color": "#ffd27f",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "tavern-2f-hall-light-w",
+      "name": "二层走廊西壁灯",
+      "floorId": "L4-2",
+      "x": 15,
+      "y": 13.25,
+      "elevationMeters": 4.6,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 1,
+      "color": "#ffd485",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "tavern-2f-hall-light-e",
+      "name": "二层走廊东壁灯",
+      "floorId": "L4-2",
+      "x": 22.8,
+      "y": 13.25,
+      "elevationMeters": 4.6,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 1,
+      "color": "#ffd485",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "tavern-2f-r201-candle",
+      "name": "201 床头烛台",
+      "floorId": "L4-2",
+      "x": 9.38,
+      "y": 7.62,
+      "elevationMeters": 3.8,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 0.95,
+      "color": "#ffd17a",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "tavern-2f-r202-candle",
+      "name": "202 床头烛台",
+      "floorId": "L4-2",
+      "x": 17.38,
+      "y": 7.62,
+      "elevationMeters": 3.8,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 0.95,
+      "color": "#ffd17a",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "tavern-2f-r203-candle",
+      "name": "203 贵族套房床头烛台",
+      "floorId": "L4-2",
+      "x": 25.02,
+      "y": 7.62,
+      "elevationMeters": 3.8,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 1.05,
+      "color": "#ffd17a",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    },
+    {
+      "id": "tavern-2f-r204-candle",
+      "name": "204 床头烛台",
+      "floorId": "L4-2",
+      "x": 26.02,
+      "y": 17.78,
+      "elevationMeters": 3.8,
+      "preset": "weak",
+      "radiusMeters": 6,
+      "rangeMeters": 6,
+      "intensity": 0.95,
+      "color": "#ffd17a",
+      "state": "lit",
+      "brightRadiusMeters": 3,
+      "dimRadiusMeters": 6
+    }
+  ],
+  "floors": [
+    {
+      "id": "L4-1",
+      "name": "一层大厅",
+      "label": "1F 大厅",
+      "kind": "floor",
+      "floorIndex": 0,
+      "baseElevationMeters": 0,
+      "zRange": [
+        0,
+        3
+      ],
+      "isExteriorShared": true,
+      "defaultVisible": true
+    },
+    {
+      "id": "L4-2",
+      "name": "二层客房",
+      "label": "2F 客房",
+      "kind": "floor",
+      "floorIndex": 1,
+      "baseElevationMeters": 3,
+      "zRange": [
+        3,
+        6
+      ],
+      "defaultVisible": false,
+      "surfaceAssetId": "cf-l4-wood-plank-floor",
+      "cutoutPolygon": [
+        [
+          6,
+          6
+        ],
+        [
+          30,
+          6
+        ],
+        [
+          30,
+          19.5
+        ],
+        [
+          6,
+          19.5
+        ]
+      ],
+      "floorSlab": {
+        "polygon": [
+          [
+            6.4,
+            6.4
+          ],
+          [
+            29.6,
+            6.4
+          ],
+          [
+            29.6,
+            19.1
+          ],
+          [
+            6.4,
+            19.1
+          ]
+        ],
+        "hardness": 5,
+        "hp": 30
+      }
+    },
+    {
+      "id": "L4-roof",
+      "name": "酒馆坡屋顶",
+      "label": "屋顶",
+      "kind": "roof",
+      "isRoof": true,
+      "floorIndex": 2,
+      "baseElevationMeters": 6,
+      "zRange": [
+        6,
+        9
+      ],
+      "defaultVisible": true,
+      "surfaceAssetId": "cf-l4-tavern-roof-cutout",
+      "cutoutPolygon": [
+        [
+          5.6,
+          5.6
+        ],
+        [
+          30.4,
+          5.6
+        ],
+        [
+          30.4,
+          19.9
+        ],
+        [
+          5.6,
+          19.9
+        ]
+      ],
+      "roofAutoHideZones": [
+        {
+          "id": "tavern-main-roof",
+          "polygon": [
+            [
+              6,
+              6
+            ],
+            [
+              30,
+              6
+            ],
+            [
+              30,
+              19.5
+            ],
+            [
+              6,
+              19.5
+            ]
+          ],
+          "revealsFloorId": "L4-1"
+        }
+      ]
+    }
+  ],
+  "interiorDecors": [
+    {
+      "id": "tavern-1f-wood-floor",
+      "floorId": "L4-1",
+      "kind": "wood-floor",
+      "assetId": "cf-l4-wood-plank-floor",
+      "x": 6.8,
+      "y": 6.8,
+      "width": 22.4,
+      "height": 11.9
+    },
+    {
+      "id": "tavern-1f-hearth-pad",
+      "floorId": "L4-1",
+      "kind": "hearth-stone",
+      "assetId": "cf-l4-tavern-hearth-stone",
+      "x": 18,
+      "y": 6.9,
+      "width": 3.2,
+      "height": 2.1,
+      "glowRadius": 5.2
+    },
+    {
+      "id": "tavern-1f-hearth-rug",
+      "floorId": "L4-1",
+      "kind": "rug",
+      "assetId": "cf-l4-tavern-rug-crimson",
+      "x": 17.4,
+      "y": 9.3,
+      "width": 4.4,
+      "height": 2.4,
+      "color": "#7b2c25",
+      "accentColor": "#d6ad60"
+    },
+    {
+      "id": "tavern-1f-entry-rug",
+      "floorId": "L4-1",
+      "kind": "rug",
+      "assetId": "cf-l4-tavern-rug-crimson",
+      "x": 16.8,
+      "y": 16.8,
+      "width": 2.4,
+      "height": 1.6,
+      "color": "#6f3326",
+      "accentColor": "#c9a059"
+    },
+    {
+      "id": "tavern-1f-booth-rug",
+      "floorId": "L4-1",
+      "kind": "rug",
+      "assetId": "cf-l4-tavern-rug-crimson",
+      "x": 7.5,
+      "y": 7.4,
+      "width": 4.5,
+      "height": 2.8,
+      "color": "#58352a",
+      "accentColor": "#c49a56"
+    },
+    {
+      "id": "tavern-1f-stairs",
+      "floorId": "L4-1",
+      "kind": "stairs",
+      "assetId": "cf-l4-tavern-stairs-up",
+      "x": 8.5,
+      "y": 10.5,
+      "width": 3.4,
+      "height": 1.9
+    },
+    {
+      "id": "tavern-1f-bar-stool-1",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 22.5,
+      "y": 8.5,
+      "radius": 0.42
+    },
+    {
+      "id": "tavern-1f-bar-stool-2",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 22.5,
+      "y": 9.5,
+      "radius": 0.42
+    },
+    {
+      "id": "tavern-1f-bar-stool-3",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 22.5,
+      "y": 10.5,
+      "radius": 0.42
+    },
+    {
+      "id": "tavern-1f-bar-stool-4",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 22.5,
+      "y": 11.5,
+      "radius": 0.42
+    },
+    {
+      "id": "tavern-1f-bar-candle",
+      "floorId": "L4-1",
+      "kind": "candle-glow",
+      "x": 24.6,
+      "y": 10.8,
+      "radius": 2.4
+    },
+    {
+      "id": "tavern-1f-t1-bench-n",
+      "floorId": "L4-1",
+      "kind": "bench",
+      "x": 9.1,
+      "y": 13.9,
+      "width": 2.2,
+      "height": 0.45
+    },
+    {
+      "id": "tavern-1f-t1-bench-s",
+      "floorId": "L4-1",
+      "kind": "bench",
+      "x": 9.1,
+      "y": 16.3,
+      "width": 2.2,
+      "height": 0.45
+    },
+    {
+      "id": "tavern-1f-t1-candle",
+      "floorId": "L4-1",
+      "kind": "candle-glow",
+      "x": 10.2,
+      "y": 15.3,
+      "radius": 1.8
+    },
+    {
+      "id": "tavern-1f-t2-stool-1",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 13.5,
+      "y": 13.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t2-stool-2",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 15.5,
+      "y": 13.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t2-stool-3",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 13.5,
+      "y": 16.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t2-stool-4",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 15.5,
+      "y": 16.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t2-candle",
+      "floorId": "L4-1",
+      "kind": "candle-glow",
+      "x": 14.7,
+      "y": 15.3,
+      "radius": 1.8
+    },
+    {
+      "id": "tavern-1f-t3-bench-n",
+      "floorId": "L4-1",
+      "kind": "bench",
+      "x": 8.6,
+      "y": 7.6,
+      "width": 2,
+      "height": 0.45
+    },
+    {
+      "id": "tavern-1f-t3-bench-s",
+      "floorId": "L4-1",
+      "kind": "bench",
+      "x": 8.6,
+      "y": 9.8,
+      "width": 2,
+      "height": 0.45
+    },
+    {
+      "id": "tavern-1f-t3-candle",
+      "floorId": "L4-1",
+      "kind": "candle-glow",
+      "x": 9.6,
+      "y": 8.9,
+      "radius": 1.7
+    },
+    {
+      "id": "tavern-1f-t4-stool-1",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 24.5,
+      "y": 14.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t4-stool-2",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 26.5,
+      "y": 14.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t4-stool-3",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 24.5,
+      "y": 17.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t4-stool-4",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 26.5,
+      "y": 17.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t5-stool-1",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 19.5,
+      "y": 12.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t5-stool-2",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 21.5,
+      "y": 12.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t5-stool-3",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 19.5,
+      "y": 15.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t5-stool-4",
+      "floorId": "L4-1",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 21.5,
+      "y": 15.5,
+      "radius": 0.4
+    },
+    {
+      "id": "tavern-1f-t5-candle",
+      "floorId": "L4-1",
+      "kind": "candle-glow",
+      "x": 20.3,
+      "y": 14.3,
+      "radius": 1.9
+    },
+    {
+      "id": "tavern-2f-hall-runner",
+      "floorId": "L4-2",
+      "kind": "rug",
+      "assetId": "cf-l4-tavern-rug-crimson",
+      "x": 12.2,
+      "y": 12.6,
+      "width": 16.4,
+      "height": 1.3,
+      "color": "#7b2626",
+      "accentColor": "#d7ae60"
+    },
+    {
+      "id": "tavern-2f-stairs",
+      "floorId": "L4-2",
+      "kind": "stairs",
+      "assetId": "cf-l4-tavern-stairs-down",
+      "x": 8.5,
+      "y": 12.5,
+      "width": 3.4,
+      "height": 1.9
+    },
+    {
+      "id": "tavern-2f-hall-glow-w",
+      "floorId": "L4-2",
+      "kind": "candle-glow",
+      "x": 15,
+      "y": 13.25,
+      "radius": 2.2
+    },
+    {
+      "id": "tavern-2f-hall-glow-e",
+      "floorId": "L4-2",
+      "kind": "candle-glow",
+      "x": 22.8,
+      "y": 13.25,
+      "radius": 2.2
+    },
+    {
+      "id": "tavern-2f-r201-rug",
+      "floorId": "L4-2",
+      "kind": "rug",
+      "assetId": "cf-l4-fur-rug-bear",
+      "x": 8.85,
+      "y": 8.35,
+      "width": 2.4,
+      "height": 2.2
+    },
+    {
+      "id": "tavern-2f-r201-bed",
+      "floorId": "L4-2",
+      "kind": "bed",
+      "assetId": "cf-l4-bed-single-inn",
+      "x": 7.05,
+      "y": 7,
+      "width": 1.5,
+      "height": 3
+    },
+    {
+      "id": "tavern-2f-r201-stand",
+      "floorId": "L4-2",
+      "kind": "nightstand",
+      "assetId": "cf-l4-nightstand-candle",
+      "x": 8.75,
+      "y": 7,
+      "width": 1.05,
+      "height": 1.05
+    },
+    {
+      "id": "tavern-2f-r201-desk",
+      "floorId": "L4-2",
+      "kind": "furniture",
+      "assetId": "cf-l4-desk-alchemist",
+      "x": 10.1,
+      "y": 7,
+      "width": 2.3,
+      "height": 1.15
+    },
+    {
+      "id": "tavern-2f-r201-chest",
+      "floorId": "L4-2",
+      "kind": "prop",
+      "assetId": "cf-l4-chest-ironbound",
+      "x": 7.05,
+      "y": 10.35,
+      "width": 1.15,
+      "height": 1.1
+    },
+    {
+      "id": "tavern-2f-r201-stool",
+      "floorId": "L4-2",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 11.4,
+      "y": 9,
+      "radius": 0.34
+    },
+    {
+      "id": "tavern-2f-r202-rug",
+      "floorId": "L4-2",
+      "kind": "rug",
+      "assetId": "cf-l4-tavern-rug-crimson",
+      "x": 16.75,
+      "y": 8.4,
+      "width": 2.6,
+      "height": 2.2
+    },
+    {
+      "id": "tavern-2f-r202-bed",
+      "floorId": "L4-2",
+      "kind": "bed",
+      "assetId": "cf-l4-bed-single-inn",
+      "x": 15.05,
+      "y": 7,
+      "width": 1.5,
+      "height": 3
+    },
+    {
+      "id": "tavern-2f-r202-stand",
+      "floorId": "L4-2",
+      "kind": "nightstand",
+      "assetId": "cf-l4-nightstand-candle",
+      "x": 16.7,
+      "y": 7,
+      "width": 1.05,
+      "height": 1.05
+    },
+    {
+      "id": "tavern-2f-r202-bookshelf",
+      "floorId": "L4-2",
+      "kind": "furniture",
+      "assetId": "cf-l4-bookshelf-oak",
+      "x": 18,
+      "y": 7,
+      "width": 2.5,
+      "height": 1.2
+    },
+    {
+      "id": "tavern-2f-r202-chest",
+      "floorId": "L4-2",
+      "kind": "prop",
+      "assetId": "cf-l4-chest-ironbound",
+      "x": 19.65,
+      "y": 10.2,
+      "width": 1.15,
+      "height": 1.1
+    },
+    {
+      "id": "tavern-2f-r202-stool",
+      "floorId": "L4-2",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 18.6,
+      "y": 9.2,
+      "radius": 0.34
+    },
+    {
+      "id": "tavern-2f-r203-rug",
+      "floorId": "L4-2",
+      "kind": "rug",
+      "assetId": "cf-l4-fur-rug-bear",
+      "x": 22.25,
+      "y": 8.45,
+      "width": 2.7,
+      "height": 2.3
+    },
+    {
+      "id": "tavern-2f-r203-bed",
+      "floorId": "L4-2",
+      "kind": "bed",
+      "assetId": "cf-l4-bed-double-noble",
+      "x": 25.95,
+      "y": 7,
+      "width": 2.8,
+      "height": 2.8,
+      "double": true,
+      "seatOffsets": [
+        [
+          0.5,
+          1
+        ],
+        [
+          1.5,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "tavern-2f-r203-stand",
+      "floorId": "L4-2",
+      "kind": "nightstand",
+      "assetId": "cf-l4-nightstand-candle",
+      "x": 24.75,
+      "y": 7,
+      "width": 1.05,
+      "height": 1.05
+    },
+    {
+      "id": "tavern-2f-r203-desk",
+      "floorId": "L4-2",
+      "kind": "furniture",
+      "assetId": "cf-l4-desk-alchemist",
+      "x": 22.15,
+      "y": 7,
+      "width": 2.2,
+      "height": 1.1
+    },
+    {
+      "id": "tavern-2f-r203-chest",
+      "floorId": "L4-2",
+      "kind": "prop",
+      "assetId": "cf-l4-chest-ironbound",
+      "x": 27.45,
+      "y": 10.2,
+      "width": 1.15,
+      "height": 1.1
+    },
+    {
+      "id": "tavern-2f-r203-stool-1",
+      "floorId": "L4-2",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 23,
+      "y": 9.9,
+      "radius": 0.34
+    },
+    {
+      "id": "tavern-2f-r203-stool-2",
+      "floorId": "L4-2",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 24.3,
+      "y": 9.9,
+      "radius": 0.34
+    },
+    {
+      "id": "tavern-2f-r204-rug",
+      "floorId": "L4-2",
+      "kind": "rug",
+      "assetId": "cf-l4-fur-rug-bear",
+      "x": 22.5,
+      "y": 14.9,
+      "width": 2.9,
+      "height": 2.1
+    },
+    {
+      "id": "tavern-2f-r204-bed",
+      "floorId": "L4-2",
+      "kind": "bed",
+      "assetId": "cf-l4-bed-single-inn",
+      "x": 26.85,
+      "y": 15.1,
+      "width": 1.5,
+      "height": 3
+    },
+    {
+      "id": "tavern-2f-r204-stand",
+      "floorId": "L4-2",
+      "kind": "nightstand",
+      "assetId": "cf-l4-nightstand-candle",
+      "x": 25.6,
+      "y": 17.05,
+      "width": 1.05,
+      "height": 1.05
+    },
+    {
+      "id": "tavern-2f-r204-chest",
+      "floorId": "L4-2",
+      "kind": "prop",
+      "assetId": "cf-l4-chest-ironbound",
+      "x": 22.2,
+      "y": 17.25,
+      "width": 1.15,
+      "height": 1.1
+    },
+    {
+      "id": "tavern-2f-r204-stool",
+      "floorId": "L4-2",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 23.9,
+      "y": 16.05,
+      "radius": 0.34
+    },
+    {
+      "id": "tavern-2f-lounge-rug",
+      "floorId": "L4-2",
+      "kind": "rug",
+      "assetId": "cf-l4-fur-rug-bear",
+      "x": 12.1,
+      "y": 14.3,
+      "width": 2.9,
+      "height": 2.2
+    },
+    {
+      "id": "tavern-2f-study-bookshelf",
+      "floorId": "L4-2",
+      "kind": "furniture",
+      "assetId": "cf-l4-bookshelf-oak",
+      "x": 12.1,
+      "y": 17.15,
+      "width": 2.6,
+      "height": 1.2
+    },
+    {
+      "id": "tavern-2f-study-desk",
+      "floorId": "L4-2",
+      "kind": "furniture",
+      "assetId": "cf-l4-desk-alchemist",
+      "x": 15.35,
+      "y": 17.15,
+      "width": 2.6,
+      "height": 1.2
+    },
+    {
+      "id": "tavern-2f-lounge-stool-1",
+      "floorId": "L4-2",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 16.05,
+      "y": 16.2,
+      "radius": 0.34
+    },
+    {
+      "id": "tavern-2f-lounge-stool-2",
+      "floorId": "L4-2",
+      "kind": "stool",
+      "assetId": "cf-l4-tavern-stool-wood",
+      "x": 17.45,
+      "y": 16.2,
+      "radius": 0.34
+    },
+    {
+      "id": "tavern-roof-chimney",
+      "floorId": "L4-roof",
+      "kind": "chimney",
+      "x": 18.6,
+      "y": 7,
+      "width": 2,
+      "height": 1.8
+    }
+  ],
+  "L0": {
+    "assetId": "L0-01"
+  },
+  "L1": {
+    "assetId": "l1-meadow",
+    "blendMeters": 0.32,
+    "patches": [
+      {
+        "id": "hall",
+        "assetId": "l1-inn-hall",
+        "fit": "cover",
+        "x": 6,
+        "y": 6,
+        "width": 24,
+        "height": 13.5
+      },
+      {
+        "id": "decor-yard-tree-nw",
+        "assetId": "l1-forest",
+        "polygon": [
+          [
+            0.862,
+            6.124
+          ],
+          [
+            2.08,
+            5.41
+          ],
+          [
+            3.802,
+            5.914
+          ],
+          [
+            4.432,
+            7.594
+          ],
+          [
+            3.676,
+            8.896
+          ],
+          [
+            1.87,
+            9.232
+          ],
+          [
+            0.484,
+            7.804
+          ]
+        ]
+      },
+      {
+        "id": "decor-yard-tree-sw",
+        "assetId": "l1-forest",
+        "polygon": [
+          [
+            1.04,
+            20.68
+          ],
+          [
+            2.2,
+            20
+          ],
+          [
+            3.84,
+            20.48
+          ],
+          [
+            4.44,
+            22.08
+          ],
+          [
+            3.72,
+            23.32
+          ],
+          [
+            2,
+            23.64
+          ],
+          [
+            0.68,
+            22.28
+          ]
+        ]
+      },
+      {
+        "id": "decor-yard-tree-ne",
+        "assetId": "l1-forest",
+        "polygon": [
+          [
+            31.662,
+            2.124
+          ],
+          [
+            32.88,
+            1.41
+          ],
+          [
+            34.602,
+            1.914
+          ],
+          [
+            35.232,
+            3.594
+          ],
+          [
+            34.476,
+            4.896
+          ],
+          [
+            32.67,
+            5.232
+          ],
+          [
+            31.284,
+            3.804
+          ]
+        ]
+      },
+      {
+        "id": "decor-yard-tree-se",
+        "assetId": "l1-forest",
+        "polygon": [
+          [
+            31.484,
+            21.568
+          ],
+          [
+            32.76,
+            20.82
+          ],
+          [
+            34.564,
+            21.348
+          ],
+          [
+            35.224,
+            23.108
+          ],
+          [
+            34.432,
+            24.472
+          ],
+          [
+            32.54,
+            24.824
+          ],
+          [
+            31.088,
+            23.328
+          ]
+        ]
+      },
+      {
+        "id": "decor-yard-rock-se",
+        "assetId": "l1-scree",
+        "polygon": [
+          [
+            27.908,
+            23.896
+          ],
+          [
+            28.72,
+            23.59
+          ],
+          [
+            29.868,
+            23.806
+          ],
+          [
+            30.288,
+            24.526
+          ],
+          [
+            29.784,
+            25.084
+          ],
+          [
+            28.58,
+            25.228
+          ],
+          [
+            27.656,
+            24.616
+          ]
+        ]
+      }
+    ],
+    "bakedFile": "assets/ruin-surface.webp"
+  },
+  "L2": {
+    "assetId": "L2-01",
+    "fill": "#9baa7e",
+    "patches": [
+      {
+        "id": "tavern-courtyard-dirt",
+        "assetId": "L2-02",
+        "polygon": [
+          [
+            4.2,
+            2.2
+          ],
+          [
+            14,
+            1.4
+          ],
+          [
+            22.2,
+            1.6
+          ],
+          [
+            31.8,
+            2.8
+          ],
+          [
+            32.6,
+            11.5
+          ],
+          [
+            32.2,
+            21.8
+          ],
+          [
+            24.5,
+            25.8
+          ],
+          [
+            12,
+            25.6
+          ],
+          [
+            4,
+            22
+          ],
+          [
+            3.5,
+            12.2
+          ]
+        ],
+        "ruinAssetId": "l1-mound"
+      },
+      {
+        "id": "tavern-floor",
+        "assetId": "L2-03",
+        "feather": false,
+        "x": 6,
+        "y": 6,
+        "width": 24,
+        "height": 13.5
+      }
+    ],
+    "decorations": [
+      {
+        "id": "decor-yard-bush-nw",
+        "assetId": "L4-04D",
+        "layer": "L4",
+        "shadowHeightMeters": 1.4,
+        "x": 1.2,
+        "y": 1.5,
+        "width": 2.6,
+        "height": 2.4,
+        "rotation": 15
+      },
+      {
+        "id": "decor-yard-tree-nw",
+        "assetId": "L4-04A",
+        "layer": "L4",
+        "shadowHeightMeters": 5.5,
+        "x": 0.4,
+        "y": 5.2,
+        "width": 4.2,
+        "height": 4.2,
+        "rotation": -12
+      },
+      {
+        "id": "decor-yard-tree-sw",
+        "assetId": "L4-04B",
+        "layer": "L4",
+        "shadowHeightMeters": 5.2,
+        "x": 0.6,
+        "y": 19.8,
+        "width": 4,
+        "height": 4,
+        "rotation": 30
+      },
+      {
+        "id": "decor-yard-bush-sw",
+        "assetId": "L4-04E",
+        "layer": "L4",
+        "shadowHeightMeters": 1.3,
+        "x": 4.5,
+        "y": 23.2,
+        "width": 2.4,
+        "height": 2.2,
+        "rotation": -25
+      },
+      {
+        "id": "decor-yard-tree-ne",
+        "assetId": "L4-04C",
+        "layer": "L4",
+        "shadowHeightMeters": 5.8,
+        "x": 31.2,
+        "y": 1.2,
+        "width": 4.2,
+        "height": 4.2,
+        "rotation": 18
+      },
+      {
+        "id": "decor-yard-bush-ne",
+        "assetId": "L4-04F",
+        "layer": "L4",
+        "shadowHeightMeters": 1.2,
+        "x": 32,
+        "y": 9.8,
+        "width": 2.6,
+        "height": 2.4,
+        "rotation": 40
+      },
+      {
+        "id": "decor-yard-tree-se",
+        "assetId": "L4-04A",
+        "layer": "L4",
+        "shadowHeightMeters": 5.5,
+        "x": 31,
+        "y": 20.6,
+        "width": 4.4,
+        "height": 4.4,
+        "rotation": -35
+      },
+      {
+        "id": "decor-yard-rock-se",
+        "assetId": "L4-01C",
+        "layer": "L4",
+        "shadowHeightMeters": 1.6,
+        "x": 27.6,
+        "y": 23.5,
+        "width": 2.8,
+        "height": 1.8,
+        "rotation": 12
+      },
+      {
+        "id": "decor-yard-fern-w",
+        "assetId": "L4-04F",
+        "layer": "L4",
+        "shadowHeightMeters": 1,
+        "x": 1.8,
+        "y": 13.5,
+        "width": 2.2,
+        "height": 2,
+        "rotation": -18
+      },
+      {
+        "id": "decor-hearth-fire",
+        "assetId": "L4-05G",
+        "layer": "L2",
+        "x": 18.8,
+        "y": 7.1,
+        "width": 1.6,
+        "height": 1.6
+      },
+      {
+        "id": "decor-alley-barrels-e",
+        "assetId": "L4-05F",
+        "layer": "L4",
+        "shadowHeightMeters": 1.2,
+        "x": 26.2,
+        "y": 3.4,
+        "width": 1.8,
+        "height": 1.8,
+        "rotation": 22
+      },
+      {
+        "id": "decor-front-barrels-w",
+        "assetId": "L4-05F",
+        "layer": "L4",
+        "shadowHeightMeters": 1.2,
+        "x": 9.2,
+        "y": 19.9,
+        "width": 1.7,
+        "height": 1.7,
+        "rotation": -15
+      }
+    ]
+  },
+  "L3": {
+    "liquidBodies": []
+  },
+  "decals": {
+    "craterBase": "L0-crater-base-deep",
+    "fire": "L1-rim-fire-embers",
+    "bludgeoning": "L1-rim-bludgeoning-cracks",
+    "force": "L1-rim-force-rift",
+    "acid": "L1-rim-acid-scorch",
+    "cold": "L1-rim-cold-frost",
+    "rubbleStone": "L3-rubble-irregular-stone",
+    "rubbleWood": "L3-rubble-irregular-wood"
+  },
+  "L4": [
+    {
+      "id": "tavern-wall-north-west",
+      "name": "北侧石木墙（西）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 6,
+      "y": 6,
+      "width": 10.5,
+      "height": 0.9,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-wall-north-east",
+      "name": "北侧石木墙（东）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 19.5,
+      "y": 6,
+      "width": 10.5,
+      "height": 0.9,
+      "doors": [
+        {
+          "id": "tavern-back-door",
+          "name": "后巷木门",
+          "assetId": "L4-05C",
+          "openAssetId": "L4-05D",
+          "x": 16.5,
+          "y": 6.1,
+          "width": 3,
+          "height": 0.7,
+          "blockingHeightMeters": 2.4,
+          "open": false
+        }
+      ],
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-wall-south-west",
+      "name": "南侧石木墙（西）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 6,
+      "y": 18.6,
+      "width": 10.5,
+      "height": 0.9,
+      "windows": [
+        {
+          "id": "tavern-win-south-west",
+          "name": "大厅南西木窗",
+          "x": 10.2,
+          "y": 18.6,
+          "width": 2.4,
+          "height": 0.9,
+          "blockingHeightMeters": 2.4,
+          "shuttered": false
+        }
+      ],
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-wall-south-east",
+      "name": "南侧石木墙（东）",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 19.5,
+      "y": 18.6,
+      "width": 10.5,
+      "height": 0.9,
+      "doors": [
+        {
+          "id": "tavern-main-door",
+          "name": "酒馆前门",
+          "assetId": "L4-05C",
+          "openAssetId": "L4-05D",
+          "x": 16.5,
+          "y": 18.7,
+          "width": 3,
+          "height": 0.7,
+          "blockingHeightMeters": 2.4,
+          "open": false
+        }
+      ],
+      "windows": [
+        {
+          "id": "tavern-win-south-east",
+          "name": "大厅南东木窗",
+          "x": 22.8,
+          "y": 18.6,
+          "width": 2.4,
+          "height": 0.9,
+          "blockingHeightMeters": 2.4,
+          "shuttered": false
+        }
+      ],
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-wall-west",
+      "name": "西侧石木墙",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 6,
+      "y": 6.9,
+      "width": 0.9,
+      "height": 11.7,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-wall-east",
+      "name": "东侧石木墙",
+      "category": "wall",
+      "material": "stone",
+      "assetId": "L4-05A",
+      "blockingHeightMeters": 3.5,
+      "x": 29.1,
+      "y": 6.9,
+      "width": 0.9,
+      "height": 11.7,
+      "windows": [
+        {
+          "id": "tavern-win-east",
+          "name": "东侧侧窗",
+          "x": 29.1,
+          "y": 14,
+          "width": 0.9,
+          "height": 2.2,
+          "blockingHeightMeters": 2.4,
+          "shuttered": false
+        }
+      ],
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-partition-west",
+      "name": "西厢雅座木隔墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "blockingHeightMeters": 2.8,
+      "x": 12.6,
+      "y": 6.9,
+      "width": 0.6,
+      "height": 4.2,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-2f-wall-north",
+      "name": "二层北外墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "floorId": "L4-2",
+      "zRange": [
+        3,
+        6
+      ],
+      "blockingHeightMeters": 3,
+      "x": 6,
+      "y": 6,
+      "width": 24,
+      "height": 0.8
+    },
+    {
+      "id": "tavern-2f-wall-south",
+      "name": "二层南外墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "floorId": "L4-2",
+      "zRange": [
+        3,
+        6
+      ],
+      "blockingHeightMeters": 3,
+      "x": 6,
+      "y": 18.7,
+      "width": 24,
+      "height": 0.8
+    },
+    {
+      "id": "tavern-2f-wall-west",
+      "name": "二层西外墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "floorId": "L4-2",
+      "zRange": [
+        3,
+        6
+      ],
+      "blockingHeightMeters": 3,
+      "x": 6,
+      "y": 6.8,
+      "width": 0.8,
+      "height": 11.9
+    },
+    {
+      "id": "tavern-2f-wall-east",
+      "name": "二层东外墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "floorId": "L4-2",
+      "zRange": [
+        3,
+        6
+      ],
+      "blockingHeightMeters": 3,
+      "x": 29.2,
+      "y": 6.8,
+      "width": 0.8,
+      "height": 11.9
+    },
+    {
+      "id": "tavern-2f-corridor-north-wall",
+      "name": "二层北排客房走廊隔墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "floorId": "L4-2",
+      "zRange": [
+        3,
+        6
+      ],
+      "blockingHeightMeters": 2.8,
+      "x": 6.8,
+      "y": 11.7,
+      "width": 22.4,
+      "height": 0.55,
+      "doors": [
+        {
+          "id": "tavern-2f-room-nw-door",
+          "name": "201 西北客房门",
+          "assetId": "L4-05C",
+          "openAssetId": "L4-05D",
+          "floorId": "L4-2",
+          "x": 11.8,
+          "y": 11.65,
+          "width": 1.6,
+          "height": 0.65,
+          "blockingHeightMeters": 2.4,
+          "open": false
+        },
+        {
+          "id": "tavern-2f-room-nc-door",
+          "name": "202 北中客房门",
+          "assetId": "L4-05C",
+          "openAssetId": "L4-05D",
+          "floorId": "L4-2",
+          "x": 17.6,
+          "y": 11.65,
+          "width": 1.6,
+          "height": 0.65,
+          "blockingHeightMeters": 2.4,
+          "open": false
+        },
+        {
+          "id": "tavern-2f-room-ne-door",
+          "name": "203 东北上房门",
+          "assetId": "L4-05C",
+          "openAssetId": "L4-05D",
+          "floorId": "L4-2",
+          "x": 23.6,
+          "y": 11.65,
+          "width": 1.6,
+          "height": 0.65,
+          "blockingHeightMeters": 2.4,
+          "open": false
+        }
+      ]
+    },
+    {
+      "id": "tavern-2f-partition-201-202",
+      "name": "201/202 客房隔墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "floorId": "L4-2",
+      "zRange": [
+        3,
+        6
+      ],
+      "blockingHeightMeters": 2.8,
+      "x": 14.3,
+      "y": 6.8,
+      "width": 0.55,
+      "height": 4.9
+    },
+    {
+      "id": "tavern-2f-partition-202-203",
+      "name": "202/203 客房隔墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "floorId": "L4-2",
+      "zRange": [
+        3,
+        6
+      ],
+      "blockingHeightMeters": 2.8,
+      "x": 21.4,
+      "y": 6.8,
+      "width": 0.55,
+      "height": 4.9
+    },
+    {
+      "id": "tavern-2f-partition-204-west",
+      "name": "204 东南客房西隔墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "floorId": "L4-2",
+      "zRange": [
+        3,
+        6
+      ],
+      "blockingHeightMeters": 2.8,
+      "x": 21.4,
+      "y": 14.2,
+      "width": 0.55,
+      "height": 4.5
+    },
+    {
+      "id": "tavern-2f-partition-204-north",
+      "name": "204 东南客房北隔墙",
+      "category": "wall",
+      "material": "wood",
+      "assetId": "L4-05B",
+      "floorId": "L4-2",
+      "zRange": [
+        3,
+        6
+      ],
+      "blockingHeightMeters": 2.8,
+      "x": 21.95,
+      "y": 14.2,
+      "width": 7.25,
+      "height": 0.55,
+      "doors": [
+        {
+          "id": "tavern-2f-room-se-door",
+          "name": "204 东南客房门",
+          "assetId": "L4-05C",
+          "openAssetId": "L4-05D",
+          "floorId": "L4-2",
+          "x": 23.6,
+          "y": 14.15,
+          "width": 1.6,
+          "height": 0.65,
+          "blockingHeightMeters": 2.4,
+          "open": false
+        }
+      ]
+    }
+  ],
+  "portals": [
+    {
+      "id": "portal-tavern-stairs-up",
+      "name": "木楼梯（一层上二层）",
+      "label": "上二楼客房",
+      "kind": "floor",
+      "floorId": "L4-1",
+      "x": 10.2,
+      "y": 11.4,
+      "radiusMeters": 2.2,
+      "bidirectional": true,
+      "targetFloorId": "L4-2",
+      "targetX": 10.2,
+      "targetY": 13.5,
+      "targetElevationMeters": 3,
+      "stair": true
+    }
+  ],
+  "viewpoints": [
+    {
+      "id": "vp-overview",
+      "name": "酒馆全景",
+      "bounds": [
+        0,
+        0,
+        36,
+        27
+      ]
+    },
+    {
+      "id": "vp-hall",
+      "name": "大厅与吧台",
+      "bounds": [
+        6,
+        6,
+        30,
+        20
+      ]
+    }
+  ],
+  "spawnPoints": [
+    {
+      "id": "spawn_main_door",
+      "name": "酒馆前门外",
+      "label": "前门入口",
+      "x": 18,
+      "y": 22.8,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 0,
+      "defaultFormation": "compact"
+    },
+    {
+      "id": "spawn_back_alley",
+      "name": "后巷空地",
+      "label": "后巷入口",
+      "x": 18,
+      "y": 3,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 180,
+      "defaultFormation": "compact"
+    },
+    {
+      "id": "spawn_hearth",
+      "name": "大厅壁炉前",
+      "label": "壁炉厅",
+      "x": 19.5,
+      "y": 11.4,
+      "elevationMeters": 0,
+      "radiusMeters": 4.5,
+      "facingDeg": 270,
+      "defaultFormation": "compact"
+    }
+  ],
+  "surfaceLayerVersion": 2,
+  "L5": [
+    {
+      "id": "tavern-counter",
+      "name": "酒馆木吧台（主台）",
+      "category": "obstacle",
+      "material": "wood",
+      "assetId": "cf-l4-tavern-bar-counter",
+      "blockingHeightMeters": 1.2,
+      "x": 23.6,
+      "y": 7.8,
+      "width": 1.45,
+      "height": 6.15,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-counter-return",
+      "name": "酒馆木吧台（南侧转角）",
+      "category": "obstacle",
+      "material": "wood",
+      "assetId": "cf-l4-tavern-bar-counter",
+      "blockingHeightMeters": 1.2,
+      "x": 24.15,
+      "y": 12.6,
+      "width": 3.25,
+      "height": 1.35,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-table-1",
+      "name": "大厅长桌（西南）",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 0.9,
+      "x": 9,
+      "y": 14.5,
+      "width": 2.4,
+      "height": 1.6,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-table-2",
+      "name": "大厅方桌（中南）",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 0.9,
+      "x": 13.5,
+      "y": 14.5,
+      "width": 2.4,
+      "height": 1.6,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-table-3",
+      "name": "西厢雅座木桌",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 0.9,
+      "x": 8.4,
+      "y": 8.2,
+      "width": 2.4,
+      "height": 1.5,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-table-4",
+      "name": "大厅酒桌（东南）",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 0.9,
+      "x": 24.4,
+      "y": 15.6,
+      "width": 2.4,
+      "height": 1.6,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-table-5",
+      "name": "壁炉大厅圆桌（中东）",
+      "category": "prop",
+      "material": "fragile",
+      "assetId": "L4-05E",
+      "blockingHeightMeters": 0.9,
+      "x": 19.1,
+      "y": 13.5,
+      "width": 2.4,
+      "height": 1.6,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-barrels-east",
+      "name": "麦酒桶架（吧台后北）",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "L4-05F",
+      "blockingHeightMeters": 1.4,
+      "x": 26.8,
+      "y": 7.6,
+      "width": 1.8,
+      "height": 2,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-barrels-bar-south",
+      "name": "陈酿酒桶（吧台后中）",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "L4-05F",
+      "blockingHeightMeters": 1.4,
+      "x": 26.9,
+      "y": 10.2,
+      "width": 1.7,
+      "height": 1.8,
+      "floorId": "L4-1"
+    },
+    {
+      "id": "tavern-barrels-alley",
+      "name": "后院杂物桶",
+      "category": "prop",
+      "material": "wood",
+      "assetId": "L4-05F",
+      "blockingHeightMeters": 1.2,
+      "x": 8,
+      "y": 2.2,
+      "width": 1.8,
+      "height": 1.8,
+      "floorId": "L4-1"
+    }
+  ]
+}

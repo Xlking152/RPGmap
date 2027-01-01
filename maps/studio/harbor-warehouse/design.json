@@ -1,0 +1,2890 @@
+{
+  "format": "rpgmap-project",
+  "schemaVersion": 1,
+  "id": "editor-harbor-warehouse",
+  "name": "港口仓库",
+  "version": "1.1.0",
+  "grid": {
+    "cols": 40,
+    "rows": 28,
+    "meters": 1.5
+  },
+  "objects": [
+    {
+      "id": "part-00c6d14f4287642b26b5",
+      "locked": true,
+      "label": "upper-road",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          37,
+          0
+        ],
+        [
+          32,
+          2
+        ],
+        [
+          22,
+          3.5
+        ],
+        [
+          11,
+          3
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          0,
+          15
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-8f27217f5e2f04a9b089",
+      "locked": true,
+      "label": "trade-road",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          0,
+          26
+        ],
+        [
+          6,
+          27
+        ],
+        [
+          9,
+          31
+        ],
+        [
+          21,
+          31.5
+        ],
+        [
+          28,
+          35
+        ],
+        [
+          40,
+          33
+        ],
+        [
+          41,
+          40
+        ],
+        [
+          26,
+          38
+        ],
+        [
+          13,
+          37
+        ],
+        [
+          0,
+          40
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-f9e795866e70ca10d031",
+      "locked": true,
+      "label": "freight-floor",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          11,
+          5
+        ],
+        [
+          34,
+          5
+        ],
+        [
+          34,
+          28
+        ],
+        [
+          11,
+          28
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-d687e7670d7010a21592ca39e107481cc90531c4b853f1e700a41dfb76cb9e77",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-6ec36a5c2ae6d7812d08",
+      "locked": true,
+      "label": "customs-paving",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          1,
+          30
+        ],
+        [
+          13.5,
+          30
+        ],
+        [
+          13.5,
+          41.5
+        ],
+        [
+          1,
+          41.5
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-67db5b3217e1ecce64a1",
+      "locked": true,
+      "label": "counting-room",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          11,
+          5
+        ],
+        [
+          21,
+          5
+        ],
+        [
+          21,
+          13
+        ],
+        [
+          11,
+          13
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-18913969582b45986bf0689337b85e87a8b0da62b6af4db69f4aea8881bf4a87",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-f1060bc8b98bad4053d2",
+      "locked": true,
+      "label": "盐港潮池",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "pond",
+      "points": [
+        [
+          40.5,
+          0
+        ],
+        [
+          60,
+          0
+        ],
+        [
+          60,
+          42
+        ],
+        [
+          40.5,
+          42
+        ]
+      ],
+      "waterLevel": 0,
+      "texture": "img-6a0748572980e97152cf3ec215253e73708aec506bbea0d2f82f4305bd321cac",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d356e51c74abb137f9ee",
+      "locked": true,
+      "label": "旧船坞",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "points": [
+        [
+          34.8,
+          36
+        ],
+        [
+          38,
+          34.5
+        ],
+        [
+          40.4,
+          35.2
+        ],
+        [
+          40.4,
+          42
+        ],
+        [
+          34.5,
+          42
+        ]
+      ],
+      "terrain": "depression",
+      "elevation": -1.5
+    },
+    {
+      "id": "part-210e8f0294ef47842c2e",
+      "locked": true,
+      "label": "低矮拦潮堤",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1,
+      "start": [
+        40,
+        34.5
+      ],
+      "end": [
+        40,
+        42
+      ],
+      "height": 1.3,
+      "texture": "img-d7f16f1b2d07c7dd032387f25ac578ff40cd29a0bd11c41e82bc73d033387857",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-a46f9ce3ec9cd5b9eef3",
+      "locked": true,
+      "label": "北岸系船石堤",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1,
+      "start": [
+        40,
+        0
+      ],
+      "end": [
+        40,
+        6
+      ],
+      "height": 1.2,
+      "texture": "img-d7f16f1b2d07c7dd032387f25ac578ff40cd29a0bd11c41e82bc73d033387857",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-a9d9735a339cebc88fb8",
+      "locked": true,
+      "label": "港池石堤",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1,
+      "start": [
+        40,
+        12
+      ],
+      "end": [
+        40,
+        22.5
+      ],
+      "height": 1.4,
+      "texture": "img-d7f16f1b2d07c7dd032387f25ac578ff40cd29a0bd11c41e82bc73d033387857",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-7f5a78b24bc408074279",
+      "locked": true,
+      "label": "木桩栈桥·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "bridge",
+      "points": [
+        [
+          39,
+          6
+        ],
+        [
+          54,
+          6
+        ],
+        [
+          54,
+          10.5
+        ],
+        [
+          39,
+          10.5
+        ]
+      ],
+      "texture": "img-157d77015451f69fd80291a1f542284f0a5df7141abc8a4f9b0cb9ed5a764bfa",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-972e3e159247daa06a14",
+      "locked": true,
+      "label": "木桩栈桥·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "bridge",
+      "points": [
+        [
+          39,
+          27
+        ],
+        [
+          54,
+          27
+        ],
+        [
+          54,
+          31.5
+        ],
+        [
+          39,
+          31.5
+        ]
+      ],
+      "texture": "img-157d77015451f69fd80291a1f542284f0a5df7141abc8a4f9b0cb9ed5a764bfa",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-f0ca9c99fdc88a6145b2",
+      "locked": true,
+      "label": "泊船·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          42,
+          10.5
+        ],
+        [
+          54,
+          10.5
+        ],
+        [
+          54,
+          15
+        ],
+        [
+          42,
+          15
+        ]
+      ],
+      "texture": "img-41b68e43c3b73eff7620d8433fb283f202440b74e8407eb8d4e277f262b631b1",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-79649d1bca673bb0d850",
+      "locked": true,
+      "label": "泊船·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          54.75,
+          15
+        ],
+        [
+          59.25,
+          15
+        ],
+        [
+          59.25,
+          27
+        ],
+        [
+          54.75,
+          27
+        ]
+      ],
+      "texture": "img-41b68e43c3b73eff7620d8433fb283f202440b74e8407eb8d4e277f262b631b1",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4a2fc399b0a88a074c71",
+      "locked": true,
+      "label": "载货驳船·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          42,
+          32.25
+        ],
+        [
+          54,
+          32.25
+        ],
+        [
+          54,
+          36.75
+        ],
+        [
+          42,
+          36.75
+        ]
+      ],
+      "texture": "img-6c599a08f52d4541b07bda92dc5b93d418eb1b9f10a8f95527089e1d14db36f5",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-37c811e5bee98d23b2e2",
+      "locked": true,
+      "label": "系缆绞盘·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          35.25,
+          2.25
+        ],
+        [
+          38.25,
+          2.25
+        ],
+        [
+          38.25,
+          5.25
+        ],
+        [
+          35.25,
+          5.25
+        ]
+      ],
+      "texture": "img-342eb839af370beb54964e1787fce79d84b4a1712ad143a70ff72fa5b48d2489",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-1fca67cd1882086f7f72",
+      "locked": true,
+      "label": "系缆绞盘·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          35.25,
+          23.25
+        ],
+        [
+          38.25,
+          23.25
+        ],
+        [
+          38.25,
+          26.25
+        ],
+        [
+          35.25,
+          26.25
+        ]
+      ],
+      "texture": "img-342eb839af370beb54964e1787fce79d84b4a1712ad143a70ff72fa5b48d2489",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-30f9c3c9e562866fe966",
+      "locked": true,
+      "label": "系缆绞盘·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          20.25,
+          38.25
+        ],
+        [
+          23.25,
+          38.25
+        ],
+        [
+          23.25,
+          41.25
+        ],
+        [
+          20.25,
+          41.25
+        ]
+      ],
+      "texture": "img-342eb839af370beb54964e1787fce79d84b4a1712ad143a70ff72fa5b48d2489",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d8d31de2e6ba76c817fd",
+      "locked": true,
+      "label": "仓房西墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 1.5,
+      "start": [
+        11.25,
+        4.5
+      ],
+      "end": [
+        11.25,
+        16.5
+      ],
+      "height": 3.6,
+      "texture": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-368c08e9e89e2bb3f90f",
+      "locked": true,
+      "label": "称量间大门",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          10.5,
+          16.5
+        ],
+        [
+          12,
+          16.5
+        ],
+        [
+          12,
+          21
+        ],
+        [
+          10.5,
+          21
+        ]
+      ],
+      "openingState": "door-closed",
+      "texture": "img-e946b145a5c24d5b86e447487675954316f52032af7f4dda883380240b803964",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4147dff81b351bacefe9",
+      "locked": true,
+      "label": "仓房西山墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 1.5,
+      "start": [
+        11.25,
+        21
+      ],
+      "end": [
+        11.25,
+        28.5
+      ],
+      "height": 3.6,
+      "texture": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-616023dfbfa56ffe2c6d",
+      "locked": true,
+      "label": "仓房东墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 1.5,
+      "start": [
+        33.75,
+        4.5
+      ],
+      "end": [
+        33.75,
+        16.5
+      ],
+      "height": 3.6,
+      "texture": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-e6f385dde241bd3afa03",
+      "locked": true,
+      "label": "临水货门",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          33,
+          16.5
+        ],
+        [
+          34.5,
+          16.5
+        ],
+        [
+          34.5,
+          21
+        ],
+        [
+          33,
+          21
+        ]
+      ],
+      "openingState": "door-closed",
+      "texture": "img-e946b145a5c24d5b86e447487675954316f52032af7f4dda883380240b803964",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d2fb06de3eb386339fbb",
+      "locked": true,
+      "label": "仓房东山墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 1.5,
+      "start": [
+        33.75,
+        21
+      ],
+      "end": [
+        33.75,
+        28.5
+      ],
+      "height": 3.6,
+      "texture": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-2a4928d54bc01af56173",
+      "locked": true,
+      "label": "盐仓北墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 1.5,
+      "start": [
+        12,
+        5.25
+      ],
+      "end": [
+        33,
+        5.25
+      ],
+      "height": 3.6,
+      "texture": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-1a267099c822432cd7db",
+      "locked": true,
+      "label": "盐仓南墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 1.5,
+      "start": [
+        12,
+        27.75
+      ],
+      "end": [
+        22.5,
+        27.75
+      ],
+      "height": 3.6,
+      "texture": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-e1a25404ff7602fc3231",
+      "locked": true,
+      "label": "卸货场侧门",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          22.5,
+          27
+        ],
+        [
+          27,
+          27
+        ],
+        [
+          27,
+          28.5
+        ],
+        [
+          22.5,
+          28.5
+        ]
+      ],
+      "openingState": "door-closed",
+      "texture": "img-e946b145a5c24d5b86e447487675954316f52032af7f4dda883380240b803964",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-cd9f8fc38009a607ac89",
+      "locked": true,
+      "label": "盐仓南墙东段",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 1.5,
+      "start": [
+        27,
+        27.75
+      ],
+      "end": [
+        33,
+        27.75
+      ],
+      "height": 3.6,
+      "texture": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-630778b6b479795787f5",
+      "locked": true,
+      "label": "账房隔扇",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 0.85,
+      "start": [
+        20.675,
+        6
+      ],
+      "end": [
+        20.675,
+        12
+      ],
+      "height": 2.5,
+      "texture": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-845f9d7792f578921900",
+      "locked": true,
+      "label": "账房护栏",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "wood",
+      "thickness": 1,
+      "start": [
+        12,
+        12.5
+      ],
+      "end": [
+        16.5,
+        12.5
+      ],
+      "height": 1.2,
+      "texture": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-1484ffa67f49270621dc",
+      "locked": true,
+      "label": "抄写台·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          12.75,
+          6.45
+        ],
+        [
+          16.75,
+          6.45
+        ],
+        [
+          16.75,
+          8.45
+        ],
+        [
+          12.75,
+          8.45
+        ]
+      ],
+      "texture": "img-613fb92988f332ada3e9846c3297c1f6d9552c5a32d65477f0edf3e254367f2d",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e8e61847fed23a8f6001",
+      "locked": true,
+      "label": "商会金库·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          18,
+          6.75
+        ],
+        [
+          19.5,
+          6.75
+        ],
+        [
+          19.5,
+          8.25
+        ],
+        [
+          18,
+          8.25
+        ]
+      ],
+      "texture": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9e8f67768cb6eb679a90",
+      "locked": true,
+      "label": "盐渍木桶·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          12.3,
+          13.7
+        ],
+        [
+          14.8,
+          13.7
+        ],
+        [
+          14.8,
+          16.3
+        ],
+        [
+          12.3,
+          16.3
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4b48f961814b02ba6614",
+      "locked": true,
+      "label": "盐渍木桶·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          16,
+          23
+        ],
+        [
+          18.6,
+          23
+        ],
+        [
+          18.6,
+          25.7
+        ],
+        [
+          16,
+          25.7
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2ed27575669a3d4d2e54",
+      "locked": true,
+      "label": "盐渍木桶·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          29,
+          6.3
+        ],
+        [
+          31.8,
+          6.3
+        ],
+        [
+          31.8,
+          9.2
+        ],
+        [
+          29,
+          9.2
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a34c4b9a7ef3c4e4ea08",
+      "locked": true,
+      "label": "盐渍木桶·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          29.5,
+          22.5
+        ],
+        [
+          32.6,
+          22.5
+        ],
+        [
+          32.6,
+          25.6
+        ],
+        [
+          29.5,
+          25.6
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-adbdb6e4943b54451d1d",
+      "locked": true,
+      "label": "盐渍木桶·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          1.2,
+          1
+        ],
+        [
+          5.1,
+          1
+        ],
+        [
+          5.1,
+          5
+        ],
+        [
+          1.2,
+          5
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4f79a6d6ed0d0ad0bf1d",
+      "locked": true,
+      "label": "盐渍木桶·6",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          30.7,
+          37.5
+        ],
+        [
+          33.7,
+          37.5
+        ],
+        [
+          33.7,
+          40.5
+        ],
+        [
+          30.7,
+          40.5
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8b7b18ae95d2ab9701ac",
+      "locked": true,
+      "label": "盐渍木桶·7",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          1,
+          30.5
+        ],
+        [
+          4,
+          30.5
+        ],
+        [
+          4,
+          33.5
+        ],
+        [
+          1,
+          33.5
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8b9e43ca77d987cd9f8e",
+      "locked": true,
+      "label": "蓝帆布货垛·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          22.5,
+          6.5
+        ],
+        [
+          27,
+          6.5
+        ],
+        [
+          27,
+          9.5
+        ],
+        [
+          22.5,
+          9.5
+        ]
+      ],
+      "texture": "img-9a3cd64cdb16110a2c37dd3daafe327fec040deb823fee32cdd7ffa4cc72d841",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-60c81f60c307fc098029",
+      "locked": true,
+      "label": "蓝帆布货垛·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          27,
+          12.75
+        ],
+        [
+          31.5,
+          12.75
+        ],
+        [
+          31.5,
+          15.75
+        ],
+        [
+          27,
+          15.75
+        ]
+      ],
+      "texture": "img-9a3cd64cdb16110a2c37dd3daafe327fec040deb823fee32cdd7ffa4cc72d841",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-c35a6fe5bbcb8a3e4ee2",
+      "locked": true,
+      "label": "蓝帆布货垛·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          13,
+          21
+        ],
+        [
+          17.5,
+          21
+        ],
+        [
+          17.5,
+          24
+        ],
+        [
+          13,
+          24
+        ]
+      ],
+      "texture": "img-9a3cd64cdb16110a2c37dd3daafe327fec040deb823fee32cdd7ffa4cc72d841",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8c588dcd2897c992fc86",
+      "locked": true,
+      "label": "蓝帆布货垛·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          2.5,
+          36.5
+        ],
+        [
+          7,
+          36.5
+        ],
+        [
+          7,
+          39.5
+        ],
+        [
+          2.5,
+          39.5
+        ]
+      ],
+      "texture": "img-9a3cd64cdb16110a2c37dd3daafe327fec040deb823fee32cdd7ffa4cc72d841",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-f51ca84d4bbae01dd6f3",
+      "locked": true,
+      "label": "蓝帆布货垛·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          25,
+          37.5
+        ],
+        [
+          29.5,
+          37.5
+        ],
+        [
+          29.5,
+          40.5
+        ],
+        [
+          25,
+          40.5
+        ]
+      ],
+      "texture": "img-9a3cd64cdb16110a2c37dd3daafe327fec040deb823fee32cdd7ffa4cc72d841",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-f09b22b858d8ab37bef3",
+      "locked": true,
+      "label": "蓝帆布货垛·6",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          1,
+          6.5
+        ],
+        [
+          5.5,
+          6.5
+        ],
+        [
+          5.5,
+          9.5
+        ],
+        [
+          1,
+          9.5
+        ]
+      ],
+      "texture": "img-9a3cd64cdb16110a2c37dd3daafe327fec040deb823fee32cdd7ffa4cc72d841",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-1688148eecbd9be30fe9",
+      "locked": true,
+      "label": "松木货箱·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          22.5,
+          12.75
+        ],
+        [
+          25.5,
+          12.75
+        ],
+        [
+          25.5,
+          15.75
+        ],
+        [
+          22.5,
+          15.75
+        ]
+      ],
+      "texture": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-123080ac20ad2ee1d5e1",
+      "locked": true,
+      "label": "松木货箱·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          19.25,
+          22.5
+        ],
+        [
+          22.25,
+          22.5
+        ],
+        [
+          22.25,
+          25.5
+        ],
+        [
+          19.25,
+          25.5
+        ]
+      ],
+      "texture": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-5703927bc6547a35c4d5",
+      "locked": true,
+      "label": "松木货箱·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          26.25,
+          21.5
+        ],
+        [
+          29.25,
+          21.5
+        ],
+        [
+          29.25,
+          24.5
+        ],
+        [
+          26.25,
+          24.5
+        ]
+      ],
+      "texture": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-67f7742fb59c6845790e",
+      "locked": true,
+      "label": "松木货箱·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          13.5,
+          36
+        ],
+        [
+          16.5,
+          36
+        ],
+        [
+          16.5,
+          39
+        ],
+        [
+          13.5,
+          39
+        ]
+      ],
+      "texture": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4b1ae6b627b378dd3d04",
+      "locked": true,
+      "label": "松木货箱·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          7.5,
+          37.5
+        ],
+        [
+          10.5,
+          37.5
+        ],
+        [
+          10.5,
+          40.5
+        ],
+        [
+          7.5,
+          40.5
+        ]
+      ],
+      "texture": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-74da0cd522d8026cdc77",
+      "locked": true,
+      "label": "松木货箱·6",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          7,
+          3.75
+        ],
+        [
+          10,
+          3.75
+        ],
+        [
+          10,
+          6.75
+        ],
+        [
+          7,
+          6.75
+        ]
+      ],
+      "texture": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9f749974d270598c88b4",
+      "locked": true,
+      "label": "松木货箱·7",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          0.75,
+          24
+        ],
+        [
+          3.75,
+          24
+        ],
+        [
+          3.75,
+          27
+        ],
+        [
+          0.75,
+          27
+        ]
+      ],
+      "texture": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-ac083e3037cdde38c9f0",
+      "locked": true,
+      "label": "松木货箱·8",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          36,
+          11.5
+        ],
+        [
+          39,
+          11.5
+        ],
+        [
+          39,
+          14.5
+        ],
+        [
+          36,
+          14.5
+        ]
+      ],
+      "texture": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-3b54c71926ac9dbc11b9",
+      "locked": true,
+      "label": "松木货箱·9",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          50.25,
+          27.75
+        ],
+        [
+          53.25,
+          27.75
+        ],
+        [
+          53.25,
+          30.75
+        ],
+        [
+          50.25,
+          30.75
+        ]
+      ],
+      "texture": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e4ae8636395213efdd88",
+      "locked": true,
+      "label": "香料货篮·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          29.25,
+          31.5
+        ],
+        [
+          32.25,
+          31.5
+        ],
+        [
+          32.25,
+          34.5
+        ],
+        [
+          29.25,
+          34.5
+        ]
+      ],
+      "texture": "img-95c496d0a15ead9a30aa288c66881aebf2e7ac5b2231d5cc3a4c62bd5a241e70",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-5872135312c978522e4e",
+      "locked": true,
+      "label": "香料货篮·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          6,
+          27.5
+        ],
+        [
+          9,
+          27.5
+        ],
+        [
+          9,
+          30.5
+        ],
+        [
+          6,
+          30.5
+        ]
+      ],
+      "texture": "img-95c496d0a15ead9a30aa288c66881aebf2e7ac5b2231d5cc3a4c62bd5a241e70",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-00e871de4962916e5991",
+      "locked": true,
+      "label": "香料货篮·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          15.75,
+          13.5
+        ],
+        [
+          18.75,
+          13.5
+        ],
+        [
+          18.75,
+          16.5
+        ],
+        [
+          15.75,
+          16.5
+        ]
+      ],
+      "texture": "img-95c496d0a15ead9a30aa288c66881aebf2e7ac5b2231d5cc3a4c62bd5a241e70",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-6658177a6790ef2e2470",
+      "locked": true,
+      "label": "香料货篮·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          7.5,
+          31.5
+        ],
+        [
+          10.5,
+          31.5
+        ],
+        [
+          10.5,
+          34.5
+        ],
+        [
+          7.5,
+          34.5
+        ]
+      ],
+      "texture": "img-95c496d0a15ead9a30aa288c66881aebf2e7ac5b2231d5cc3a4c62bd5a241e70",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-5642075733b8dc4f4c9f",
+      "locked": true,
+      "label": "航标铜灯·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          38,
+          5.25
+        ],
+        [
+          39.5,
+          5.25
+        ],
+        [
+          39.5,
+          6.75
+        ],
+        [
+          38,
+          6.75
+        ]
+      ],
+      "texture": "img-475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-77f485b7048f71c1031e",
+      "locked": true,
+      "label": "航标铜灯·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          38,
+          30.75
+        ],
+        [
+          39.5,
+          30.75
+        ],
+        [
+          39.5,
+          32.25
+        ],
+        [
+          38,
+          32.25
+        ]
+      ],
+      "texture": "img-475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-909bce7d33b5b3e46012",
+      "locked": true,
+      "label": "航标铜灯·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          12.5,
+          25
+        ],
+        [
+          14,
+          25
+        ],
+        [
+          14,
+          26.5
+        ],
+        [
+          12.5,
+          26.5
+        ]
+      ],
+      "texture": "img-475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-56075d448d714463d359",
+      "locked": true,
+      "label": "航标铜灯·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          21.75,
+          9.75
+        ],
+        [
+          23.25,
+          9.75
+        ],
+        [
+          23.25,
+          11.25
+        ],
+        [
+          21.75,
+          11.25
+        ]
+      ],
+      "texture": "img-475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-33ded94016568b60a085",
+      "locked": true,
+      "label": "航标铜灯·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          31,
+          16.5
+        ],
+        [
+          32.5,
+          16.5
+        ],
+        [
+          32.5,
+          18
+        ],
+        [
+          31,
+          18
+        ]
+      ],
+      "texture": "img-475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-523dde12d594901b9238",
+      "locked": true,
+      "label": "航标铜灯·6",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          5,
+          33.75
+        ],
+        [
+          6.5,
+          33.75
+        ],
+        [
+          6.5,
+          35.25
+        ],
+        [
+          5,
+          35.25
+        ]
+      ],
+      "texture": "img-475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-dba9f35a494ba1659e82",
+      "locked": true,
+      "label": "航标铜灯·7",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          8.25,
+          13.5
+        ],
+        [
+          9.75,
+          13.5
+        ],
+        [
+          9.75,
+          15
+        ],
+        [
+          8.25,
+          15
+        ]
+      ],
+      "texture": "img-475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b44d1f022aafef8cd6b5",
+      "locked": true,
+      "label": "淬油台灯·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          12.45,
+          9.75
+        ],
+        [
+          13.95,
+          9.75
+        ],
+        [
+          13.95,
+          11.25
+        ],
+        [
+          12.45,
+          11.25
+        ]
+      ],
+      "texture": "img-f88287fb9f56cabc8d1effba97c29acc7d904a81cf69addb523ff4837f541967",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-154b7ad8cb47c0ab01e4",
+      "label": "detail-1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          42,
+          12.7
+        ],
+        [
+          54,
+          12.7
+        ],
+        [
+          54,
+          16.7
+        ],
+        [
+          42,
+          16.7
+        ]
+      ],
+      "texture": "img-00c6d58e74be010dbf494033a953e0b1397a41e3ff2a7e50ea43145357163e05",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0915eb131e166172488e",
+      "label": "detail-2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          43,
+          15
+        ],
+        [
+          56,
+          15
+        ],
+        [
+          56,
+          19.3
+        ],
+        [
+          43,
+          19.3
+        ]
+      ],
+      "texture": "img-00c6d58e74be010dbf494033a953e0b1397a41e3ff2a7e50ea43145357163e05",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2071f5aeb283417652ad",
+      "label": "detail-3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          46,
+          21
+        ],
+        [
+          59,
+          21
+        ],
+        [
+          59,
+          25.3
+        ],
+        [
+          46,
+          25.3
+        ]
+      ],
+      "texture": "img-00c6d58e74be010dbf494033a953e0b1397a41e3ff2a7e50ea43145357163e05",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2977f9c55abd0f1990cd",
+      "label": "detail-4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          43,
+          31
+        ],
+        [
+          58,
+          31
+        ],
+        [
+          58,
+          36
+        ],
+        [
+          43,
+          36
+        ]
+      ],
+      "texture": "img-00c6d58e74be010dbf494033a953e0b1397a41e3ff2a7e50ea43145357163e05",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e77baac9f9adcf6b3fbb",
+      "label": "detail-5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          40.7,
+          35.2
+        ],
+        [
+          52.7,
+          35.2
+        ],
+        [
+          52.7,
+          39.2
+        ],
+        [
+          40.7,
+          39.2
+        ]
+      ],
+      "texture": "img-00c6d58e74be010dbf494033a953e0b1397a41e3ff2a7e50ea43145357163e05",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9d0f84d16c8ca2ae27da",
+      "label": "detail-6",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          52,
+          8
+        ],
+        [
+          59,
+          8
+        ],
+        [
+          59,
+          10.4
+        ],
+        [
+          52,
+          10.4
+        ]
+      ],
+      "texture": "img-00c6d58e74be010dbf494033a953e0b1397a41e3ff2a7e50ea43145357163e05",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0161757c3bfe388bdf68",
+      "label": "detail-7",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          40.75,
+          0.5
+        ],
+        [
+          49.75,
+          0.5
+        ],
+        [
+          49.75,
+          4.5
+        ],
+        [
+          40.75,
+          4.5
+        ]
+      ],
+      "texture": "img-d30e15422ced0145c756d417a99b8b64eb07befd1bee24ba73a1bcfd1791afb0",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0d632bef7cefeec157bb",
+      "label": "detail-8",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          52,
+          1
+        ],
+        [
+          59,
+          1
+        ],
+        [
+          59,
+          4
+        ],
+        [
+          52,
+          4
+        ]
+      ],
+      "texture": "img-d30e15422ced0145c756d417a99b8b64eb07befd1bee24ba73a1bcfd1791afb0",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-476ff7d2aad4f677e3e1",
+      "label": "detail-9",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          41,
+          22.5
+        ],
+        [
+          48.5,
+          22.5
+        ],
+        [
+          48.5,
+          25.5
+        ],
+        [
+          41,
+          25.5
+        ]
+      ],
+      "texture": "img-d30e15422ced0145c756d417a99b8b64eb07befd1bee24ba73a1bcfd1791afb0",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-48a389d18c70b8a0dd5d",
+      "label": "detail-10",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          50,
+          18
+        ],
+        [
+          54,
+          18
+        ],
+        [
+          54,
+          20
+        ],
+        [
+          50,
+          20
+        ]
+      ],
+      "texture": "img-d30e15422ced0145c756d417a99b8b64eb07befd1bee24ba73a1bcfd1791afb0",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-728a9aa323d94f534bf1",
+      "label": "detail-11",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          49,
+          37.5
+        ],
+        [
+          59,
+          37.5
+        ],
+        [
+          59,
+          41.5
+        ],
+        [
+          49,
+          41.5
+        ]
+      ],
+      "texture": "img-d30e15422ced0145c756d417a99b8b64eb07befd1bee24ba73a1bcfd1791afb0",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a2b8840d846f1182c4f2",
+      "label": "detail-12",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          42.5,
+          37
+        ],
+        [
+          48.5,
+          37
+        ],
+        [
+          48.5,
+          40
+        ],
+        [
+          42.5,
+          40
+        ]
+      ],
+      "texture": "img-d30e15422ced0145c756d417a99b8b64eb07befd1bee24ba73a1bcfd1791afb0",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-535cb4bc898d68762cf7",
+      "label": "detail-13",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          36.5,
+          6.5
+        ],
+        [
+          38.5,
+          6.5
+        ],
+        [
+          38.5,
+          8.5
+        ],
+        [
+          36.5,
+          8.5
+        ]
+      ],
+      "texture": "img-dca6d897de75bd94bac2ab85eed347ceb38ea8f0484ae1cc7bd15e081b733bd3",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-3122ddf5a6d308a9a763",
+      "label": "detail-14",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          35.4,
+          26.5
+        ],
+        [
+          38.1,
+          26.5
+        ],
+        [
+          38.1,
+          29.2
+        ],
+        [
+          35.4,
+          29.2
+        ]
+      ],
+      "texture": "img-90987a9d049290724918977b5f5e72a6e59e2eeb6c7449180aae952ca9b5ca08",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-500775f6e8a9cbea46b9",
+      "label": "detail-15",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          47.8,
+          7
+        ],
+        [
+          50.8,
+          7
+        ],
+        [
+          50.8,
+          10
+        ],
+        [
+          47.8,
+          10
+        ]
+      ],
+      "texture": "img-90987a9d049290724918977b5f5e72a6e59e2eeb6c7449180aae952ca9b5ca08",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9eb2bc2bb1fb3ab9491a",
+      "label": "detail-16",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          18,
+          37
+        ],
+        [
+          21.3,
+          37
+        ],
+        [
+          21.3,
+          40.3
+        ],
+        [
+          18,
+          40.3
+        ]
+      ],
+      "texture": "img-dca6d897de75bd94bac2ab85eed347ceb38ea8f0484ae1cc7bd15e081b733bd3",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-28b9b32c4e892eafa69a",
+      "label": "detail-17",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          43,
+          27.5
+        ],
+        [
+          45.5,
+          27.5
+        ],
+        [
+          45.5,
+          30
+        ],
+        [
+          43,
+          30
+        ]
+      ],
+      "texture": "img-dca6d897de75bd94bac2ab85eed347ceb38ea8f0484ae1cc7bd15e081b733bd3",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-acbc18e53df3c09feb0e",
+      "label": "detail-18",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          2,
+          7
+        ],
+        [
+          9,
+          7
+        ],
+        [
+          9,
+          12
+        ],
+        [
+          2,
+          12
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a34d1e82e3baec37de43",
+      "label": "detail-19",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          11,
+          31
+        ],
+        [
+          21,
+          31
+        ],
+        [
+          21,
+          39
+        ],
+        [
+          11,
+          39
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-102919383f6e880ab91c",
+      "label": "detail-20",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          22,
+          19
+        ],
+        [
+          31,
+          19
+        ],
+        [
+          31,
+          26
+        ],
+        [
+          22,
+          26
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-c77523013560d4d2a5d8",
+      "label": "detail-21",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          34,
+          12
+        ],
+        [
+          40,
+          12
+        ],
+        [
+          40,
+          16
+        ],
+        [
+          34,
+          16
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-33bd092ce6e945e05a9c",
+      "label": "detail-22",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          26,
+          31
+        ],
+        [
+          34,
+          31
+        ],
+        [
+          34,
+          38
+        ],
+        [
+          26,
+          38
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-93caf3e844a35c91b1b0",
+      "label": "detail-23",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          15,
+          11
+        ],
+        [
+          23,
+          11
+        ],
+        [
+          23,
+          17
+        ],
+        [
+          15,
+          17
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-07ae885d18b9ca8074eb",
+      "label": "detail-24",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          38,
+          25
+        ],
+        [
+          45,
+          25
+        ],
+        [
+          45,
+          31
+        ],
+        [
+          38,
+          31
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d7cec985e59a9a659720",
+      "label": "detail-25",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          10,
+          17
+        ],
+        [
+          13,
+          17
+        ],
+        [
+          13,
+          20.5
+        ],
+        [
+          10,
+          20.5
+        ]
+      ],
+      "texture": "img-84b02bc9886d733a60e6099e3782f43f8f87b7525184d7e2e8ecaa1c62acffca",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-14fdf3354056b1d517d9",
+      "label": "detail-26",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          32,
+          17
+        ],
+        [
+          35,
+          17
+        ],
+        [
+          35,
+          20.5
+        ],
+        [
+          32,
+          20.5
+        ]
+      ],
+      "texture": "img-84b02bc9886d733a60e6099e3782f43f8f87b7525184d7e2e8ecaa1c62acffca",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4c5256791e416ebacbeb",
+      "label": "detail-27",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          22.5,
+          28.5
+        ],
+        [
+          27,
+          28.5
+        ],
+        [
+          27,
+          30.75
+        ],
+        [
+          22.5,
+          30.75
+        ]
+      ],
+      "texture": "img-84b02bc9886d733a60e6099e3782f43f8f87b7525184d7e2e8ecaa1c62acffca",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-3cb5d57505ef9ae3a942",
+      "label": "detail-28",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          13.1,
+          6.8
+        ],
+        [
+          19.5,
+          6.8
+        ],
+        [
+          19.5,
+          10.4
+        ],
+        [
+          13.1,
+          10.4
+        ]
+      ],
+      "texture": "img-8f92153b88a173376195221f5e100c8e2927986bb87e45221b8aabd06fb8092b",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-ae457b905927b8707d86",
+      "label": "西门货车道",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        5.25,
+        18.75
+      ]
+    },
+    {
+      "id": "part-9483b5d7d6bd18ae408a",
+      "label": "北堤巡逻道",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        27,
+        2.25
+      ]
+    },
+    {
+      "id": "part-13038a10ce428b218026",
+      "label": "南侧卸货场",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        21,
+        33
+      ]
+    },
+    {
+      "id": "part-d1824e67e853cfa50db2",
+      "label": "北栈桥桥头",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        50.25,
+        8.25
+      ]
+    },
+    {
+      "id": "part-a3482a0badc30de27627",
+      "locked": true,
+      "label": "航标铜灯·1光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        38.75,
+        6
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ff9843",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-fdb4f05fe46af18a2178",
+      "locked": true,
+      "label": "航标铜灯·2光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        38.75,
+        31.5
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ff9843",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-396d82dfa7c12376fa20",
+      "locked": true,
+      "label": "航标铜灯·3光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        13.25,
+        25.75
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ff9843",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-ce7bdd0b073c4f4d8254",
+      "locked": true,
+      "label": "航标铜灯·4光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        22.5,
+        10.5
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ff9843",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-a3b5591736425c39a1c0",
+      "locked": true,
+      "label": "航标铜灯·5光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        31.75,
+        17.25
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ff9843",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-76c24177f029fe08ec1d",
+      "locked": true,
+      "label": "航标铜灯·6光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        5.75,
+        34.5
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ff9843",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-71419a2236228a3d5dfc",
+      "locked": true,
+      "label": "航标铜灯·7光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        9,
+        14.25
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ff9843",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-641fc0e2e4fd86a9d240",
+      "locked": true,
+      "label": "淬油台灯·1光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        13.2,
+        10.5
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#ffd88c",
+      "lit": true,
+      "preset": "lamp"
+    }
+  ],
+  "sourceDigest": "f5454a3a783c5d5370941ae467fc6cc149c13283b9d8eb278fc81223d9b44750",
+  "theme": "classic-fantasy",
+  "images": [
+    {
+      "id": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "key": "L2-02",
+      "label": "L2-02"
+    },
+    {
+      "id": "img-d687e7670d7010a21592ca39e107481cc90531c4b853f1e700a41dfb76cb9e77",
+      "key": "cf-l4-wood-plank-floor",
+      "label": "cf-l4-wood-plank-floor"
+    },
+    {
+      "id": "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+      "key": "se-l2-song-interior-brick-floor",
+      "label": "se-l2-song-interior-brick-floor"
+    },
+    {
+      "id": "img-18913969582b45986bf0689337b85e87a8b0da62b6af4db69f4aea8881bf4a87",
+      "key": "v4-l2-basalt",
+      "label": "v4-l2-basalt"
+    },
+    {
+      "id": "img-6a0748572980e97152cf3ec215253e73708aec506bbea0d2f82f4305bd321cac",
+      "key": "L2-04",
+      "label": "L2-04"
+    },
+    {
+      "id": "img-d7f16f1b2d07c7dd032387f25ac578ff40cd29a0bd11c41e82bc73d033387857",
+      "key": "L4-05A",
+      "label": "L4-05A"
+    },
+    {
+      "id": "img-157d77015451f69fd80291a1f542284f0a5df7141abc8a4f9b0cb9ed5a764bfa",
+      "key": "v4-l4-wharf",
+      "label": "v4-l4-wharf"
+    },
+    {
+      "id": "img-41b68e43c3b73eff7620d8433fb283f202440b74e8407eb8d4e277f262b631b1",
+      "key": "v4-l4-cutter",
+      "label": "v4-l4-cutter"
+    },
+    {
+      "id": "img-6c599a08f52d4541b07bda92dc5b93d418eb1b9f10a8f95527089e1d14db36f5",
+      "key": "v4-l4-lighter",
+      "label": "v4-l4-lighter"
+    },
+    {
+      "id": "img-342eb839af370beb54964e1787fce79d84b4a1712ad143a70ff72fa5b48d2489",
+      "key": "v4-l4-capstan",
+      "label": "v4-l4-capstan"
+    },
+    {
+      "id": "img-82ece369ef31592d4a9e1c2eb01883d9a99eb2963ef160fce8d320e002bb0994",
+      "key": "L4-05B",
+      "label": "L4-05B"
+    },
+    {
+      "id": "img-e946b145a5c24d5b86e447487675954316f52032af7f4dda883380240b803964",
+      "key": "L4-05C",
+      "label": "L4-05C"
+    },
+    {
+      "id": "img-613fb92988f332ada3e9846c3297c1f6d9552c5a32d65477f0edf3e254367f2d",
+      "key": "cf-l4-desk-alchemist",
+      "label": "cf-l4-desk-alchemist"
+    },
+    {
+      "id": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "key": "cf-l4-chest-ironbound",
+      "label": "cf-l4-chest-ironbound"
+    },
+    {
+      "id": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "key": "L4-05F",
+      "label": "L4-05F"
+    },
+    {
+      "id": "img-9a3cd64cdb16110a2c37dd3daafe327fec040deb823fee32cdd7ffa4cc72d841",
+      "key": "v4-l4-tarpaulin",
+      "label": "v4-l4-tarpaulin"
+    },
+    {
+      "id": "img-b32a5d77c09d4f6288b771698ba51aee79bf3e2a58da54e9a4ed742f3fcb4440",
+      "key": "v4-l4-freight",
+      "label": "v4-l4-freight"
+    },
+    {
+      "id": "img-95c496d0a15ead9a30aa288c66881aebf2e7ac5b2231d5cc3a4c62bd5a241e70",
+      "key": "v4-l4-spices",
+      "label": "v4-l4-spices"
+    },
+    {
+      "id": "img-475fdec31e894f3a97b2d9ffa5223489fcfa3dd0b3dc81b9e184d64f69780c3a",
+      "key": "v4-l4-beacon",
+      "label": "v4-l4-beacon"
+    },
+    {
+      "id": "img-f88287fb9f56cabc8d1effba97c29acc7d904a81cf69addb523ff4837f541967",
+      "key": "cf-l4-nightstand-candle",
+      "label": "cf-l4-nightstand-candle"
+    },
+    {
+      "id": "img-00c6d58e74be010dbf494033a953e0b1397a41e3ff2a7e50ea43145357163e05",
+      "key": "v4-l2-wake",
+      "label": "v4-l2-wake"
+    },
+    {
+      "id": "img-d30e15422ced0145c756d417a99b8b64eb07befd1bee24ba73a1bcfd1791afb0",
+      "key": "v4-l2-kelp",
+      "label": "v4-l2-kelp"
+    },
+    {
+      "id": "img-90987a9d049290724918977b5f5e72a6e59e2eeb6c7449180aae952ca9b5ca08",
+      "key": "v4-l2-rope",
+      "label": "v4-l2-rope"
+    },
+    {
+      "id": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "key": "v4-l2-dust",
+      "label": "v4-l2-dust"
+    },
+    {
+      "id": "img-84b02bc9886d733a60e6099e3782f43f8f87b7525184d7e2e8ecaa1c62acffca",
+      "key": "v4-l2-threshold",
+      "label": "v4-l2-threshold"
+    },
+    {
+      "id": "img-99951a044b9ef36a6224277185b14ff6a44ce1ae2df2fd9ce9d2d2b9ddc4b271",
+      "key": "cf-l4-tavern-rug-crimson",
+      "label": "cf-l4-tavern-rug-crimson"
+    },
+    {
+      "id": "img-dca6d897de75bd94bac2ab85eed347ceb38ea8f0484ae1cc7bd15e081b733bd3",
+      "key": "illustration-dca6d897de",
+      "label": "detail-13"
+    },
+    {
+      "id": "img-8f92153b88a173376195221f5e100c8e2927986bb87e45221b8aabd06fb8092b",
+      "key": "illustration-8f92153b88",
+      "label": "detail-28"
+    }
+  ],
+  "floors": [
+    {
+      "id": "L4-1",
+      "n": 1,
+      "height": 3,
+      "name": "盐港码头"
+    }
+  ]
+}

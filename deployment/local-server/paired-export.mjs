@@ -13,14 +13,12 @@ import {matchesSceneSource} from './scene-inheritance.mjs';
 
 const directory=fileURLToPath(new URL('.',import.meta.url));
 let recipes;
-async function loadInputs(id){
+async function loadInputs(id,digest){
   if(basename(directory)==='local-server'){
     // Development only. The packaged host never resolves paths from a project.
-    const mod=new URL('../../scripts/map-import.mjs',import.meta.url);
-    const {sceneRecipes,developmentArchive}=await import(/* @vite-ignore */ mod.href);
-    const {maps,index}=await sceneRecipes();
-    const entry=maps.find(m=>m.spec.id===id);
-    if(entry)return {...entry,index,original:await developmentArchive(entry.spec)};
+    const mod=new URL('../../scripts/map-studio/paired.mjs',import.meta.url);
+    const {editorRecipe}=await import(/* @vite-ignore */ mod.href);
+    return editorRecipe(id,digest);
   }else{
     recipes??=JSON.parse(await readFile(join(directory,'scene-recipes.json'),'utf8'));
     const entry=recipes.maps.find(m=>m.spec.id===id);
@@ -32,7 +30,9 @@ async function loadInputs(id){
 
 async function compile(input,load,preview=false){
   validateProject(input);
-  const {spec,bundle,source,index,original}=await load(input.id.slice('editor-'.length));
+  const recipe=await load(input.id.slice('editor-'.length),input.sourceDigest);
+  if (recipe.prepare) return recipe.prepare(input,preview);
+  const {spec,bundle,source,index,original}=recipe;
   // New bundles retain every parent asset. The recipe identity and editor
   // digest stay on the parent, while the file on disk must match the release.
   if(original.fingerprint!==(bundle??spec).fingerprint ||
@@ -71,7 +71,7 @@ export async function pairedExport(input,load=loadInputs){
 // interaction decisions are made on the original runtime geometry.
 export async function pairedStudio({project,request},load=loadInputs){
   const diameter=request.diameter??1;
-  if(![1,5,10,20].includes(diameter))throw Error('不支持的棋子体型。');
+  if(![1,1.5,5,10,20].includes(diameter))throw Error('不支持的棋子体型。');
   const {built,base}=await compile(project,load,true);
   const map=prepareMapPackage({...built.data,svg:built.svg});
   const rows=base.report.objects.filter(o=>o.id);

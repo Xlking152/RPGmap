@@ -1,0 +1,905 @@
+{
+  "format": "rpgmap-project",
+  "schemaVersion": 1,
+  "id": "editor-ancient-ruins-camp",
+  "name": "荒野古遗迹营地",
+  "version": "1.1.0",
+  "grid": {
+    "cols": 25,
+    "rows": 25,
+    "meters": 1.5
+  },
+  "objects": [
+    {
+      "id": "part-01c8e5fdb6fa50a6a259",
+      "locked": true,
+      "label": "camp-dirt-clearing",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          11.2,
+          13.8
+        ],
+        [
+          18.5,
+          12.6
+        ],
+        [
+          26.2,
+          14
+        ],
+        [
+          27.8,
+          19.6
+        ],
+        [
+          26,
+          26.2
+        ],
+        [
+          19,
+          27.6
+        ],
+        [
+          11.6,
+          26.4
+        ],
+        [
+          9.8,
+          20.2
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-d19996908d18861bcc38",
+      "locked": true,
+      "label": "可爬高地石台",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "points": [
+        [
+          3.6,
+          3.2
+        ],
+        [
+          9.2,
+          2.6
+        ],
+        [
+          13.2,
+          4
+        ],
+        [
+          13.8,
+          9.2
+        ],
+        [
+          12.4,
+          13.2
+        ],
+        [
+          7.2,
+          13.8
+        ],
+        [
+          3.2,
+          12.2
+        ],
+        [
+          2.8,
+          7.2
+        ]
+      ],
+      "terrain": "hill",
+      "elevation": 3,
+      "texture": "img-a67d39d877e51702a4a22ba08f81181b4593c1f60961eed48039be65403f04a7",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-dcb1aad38aec52603760",
+      "locked": true,
+      "label": "遗址低洼坑地",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "points": [
+        [
+          26.4,
+          25.6
+        ],
+        [
+          31.2,
+          25.2
+        ],
+        [
+          34.4,
+          27
+        ],
+        [
+          34.8,
+          31.4
+        ],
+        [
+          33,
+          34.4
+        ],
+        [
+          28.4,
+          34.8
+        ],
+        [
+          25.6,
+          32.8
+        ],
+        [
+          25.4,
+          28.6
+        ]
+      ],
+      "terrain": "depression",
+      "elevation": -1.5
+    },
+    {
+      "id": "part-58c447a2f08751187939",
+      "locked": true,
+      "label": "残垣矮墙（西）",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.1,
+      "start": [
+        15.05,
+        5
+      ],
+      "end": [
+        15.05,
+        12.5
+      ],
+      "height": 2.4,
+      "texture": "img-07863843734a540de992ac08e98115d6291d561853e1a7080a18f5fa7d331943",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-a6a97c03cac9407a04e4",
+      "locked": true,
+      "label": "残垣断墙（北）",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.1,
+      "start": [
+        22,
+        6.55
+      ],
+      "end": [
+        31,
+        6.55
+      ],
+      "height": 3.2,
+      "texture": "img-07863843734a540de992ac08e98115d6291d561853e1a7080a18f5fa7d331943",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-3263aab77514ed95b772",
+      "locked": true,
+      "label": "残垣转角（东）",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 2.6,
+      "start": [
+        30.8,
+        11
+      ],
+      "end": [
+        30.8,
+        17
+      ],
+      "height": 2.8,
+      "texture": "img-36611bbc62f5520107887029e361547ddc51d94d3ac01157a714e7b4deeb44ce",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-1c1e975cc03210d7e695",
+      "locked": true,
+      "label": "古石柱（西北）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          15,
+          15
+        ],
+        [
+          16.6,
+          15
+        ],
+        [
+          16.6,
+          16.6
+        ],
+        [
+          15,
+          16.6
+        ]
+      ],
+      "texture": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-acd65ce9cf88770f9872",
+      "locked": true,
+      "label": "倒塌石柱（东北）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          24,
+          15
+        ],
+        [
+          26.4,
+          15
+        ],
+        [
+          26.4,
+          16.6
+        ],
+        [
+          24,
+          16.6
+        ]
+      ],
+      "texture": "img-ad8e0e420bc3e81c355560c522b81fdbf09189f469a9dafd93e6adf8ba6514ad",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4d5169ec9c265cf08c8e",
+      "locked": true,
+      "label": "孤立岩块堆",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          3.5,
+          16.5
+        ],
+        [
+          6.7,
+          16.5
+        ],
+        [
+          6.7,
+          18.5
+        ],
+        [
+          3.5,
+          18.5
+        ]
+      ],
+      "texture": "img-37dd16f69ffd2b2f5afc7fa64b8f3ca83ec5376a80ae622353a29a726b972975",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-fe92103f41fab9287975",
+      "locked": true,
+      "label": "苔藓碎石掩体",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          26.5,
+          18.5
+        ],
+        [
+          29.7,
+          18.5
+        ],
+        [
+          29.7,
+          20.3
+        ],
+        [
+          26.5,
+          20.3
+        ]
+      ],
+      "texture": "img-99c3fb97217fb2c07933b92513b162fdac627a8dd74c0fccf369adf0c58fd3c5",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e5e2bd18919f1a52d1c0",
+      "locked": true,
+      "label": "行军木棚桌椅（西）",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          7.5,
+          22.5
+        ],
+        [
+          11.1,
+          22.5
+        ],
+        [
+          11.1,
+          25.1
+        ],
+        [
+          7.5,
+          25.1
+        ]
+      ],
+      "texture": "img-1a82de4507010cf0bef0e0bb126d441ad655bf7d7d3cf49ed192891f30426f51",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d2b292b44bd4634d3f7e",
+      "locked": true,
+      "label": "木制补给箱",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          12.5,
+          24.5
+        ],
+        [
+          14.3,
+          24.5
+        ],
+        [
+          14.3,
+          26.3
+        ],
+        [
+          12.5,
+          26.3
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-1aa1c2a0ff69968270d8",
+      "locked": true,
+      "label": "石圈营火",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          18,
+          18
+        ],
+        [
+          19.6,
+          18
+        ],
+        [
+          19.6,
+          19.6
+        ],
+        [
+          18,
+          19.6
+        ]
+      ],
+      "texture": "img-b53782705efe39a5259648928b44f68ab4cfe759be134eb1591ae308b73ce3ff",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-08bb09641ed3f687bfab",
+      "locked": true,
+      "label": "营地兵器架",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          13.8,
+          21.8
+        ],
+        [
+          16.8,
+          21.8
+        ],
+        [
+          16.8,
+          23.3
+        ],
+        [
+          13.8,
+          23.3
+        ]
+      ],
+      "texture": "img-c02c1109cff5f41ac2b91b7f81c0aa35c70dc180f16779ac9659025ca2a110dd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-58b3738f39c033ccfdc8",
+      "locked": true,
+      "label": "铁箍橡木补给宝箱",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          20.6,
+          12.6
+        ],
+        [
+          22.1,
+          12.6
+        ],
+        [
+          22.1,
+          14.1
+        ],
+        [
+          20.6,
+          14.1
+        ]
+      ],
+      "texture": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-aa2807d086a20df5c557",
+      "label": "decor-ruins-tree-nw",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          0.4,
+          13.8
+        ],
+        [
+          3.8,
+          13.8
+        ],
+        [
+          3.8,
+          17.2
+        ],
+        [
+          0.4,
+          17.2
+        ]
+      ],
+      "texture": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9b0441702d3f02fd8d33",
+      "label": "decor-ruins-tree-sw",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          1.2,
+          29.8
+        ],
+        [
+          5.6,
+          29.8
+        ],
+        [
+          5.6,
+          34.2
+        ],
+        [
+          1.2,
+          34.2
+        ]
+      ],
+      "texture": "img-fbac09b07973a939efd8a106067037c5b9a5a4de6027169181e8431632510bdb",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-84031f1295a9831c51fc",
+      "label": "decor-ruins-bush-sw",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          6.4,
+          32.5
+        ],
+        [
+          9,
+          32.5
+        ],
+        [
+          9,
+          34.9
+        ],
+        [
+          6.4,
+          34.9
+        ]
+      ],
+      "texture": "img-24160cadef21ce82cfd9c6a1e1142d9247f52793ee342448430fede9f9ca4caa",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-972086a5e0b85d246741",
+      "label": "decor-ruins-tree-ne",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          32.4,
+          1.4
+        ],
+        [
+          36.6,
+          1.4
+        ],
+        [
+          36.6,
+          5.6
+        ],
+        [
+          32.4,
+          5.6
+        ]
+      ],
+      "texture": "img-b25ea77bedd6d651e83406c99739d59a3b824fb08e95056803deb542cf503f63",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2cb431c9915296470f43",
+      "label": "decor-ruins-bush-ne",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          17.2,
+          1.6
+        ],
+        [
+          19.8,
+          1.6
+        ],
+        [
+          19.8,
+          4
+        ],
+        [
+          17.2,
+          4
+        ]
+      ],
+      "texture": "img-3796de19a91c4e58ee1de9ce113323ad5853a118aedb93079e26266b102ca1bc",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-5ea7de6a26903c228d15",
+      "label": "decor-ruins-fern-e",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          33.4,
+          18.8
+        ],
+        [
+          36,
+          18.8
+        ],
+        [
+          36,
+          21.2
+        ],
+        [
+          33.4,
+          21.2
+        ]
+      ],
+      "texture": "img-4c0c7b10a07b2690f2276aa990e88e4179b0d83d197e6c228410e8ddeb49f509",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-3ae9c7c4098698f8d92a",
+      "label": "decor-ruins-rubble-n",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          24,
+          2.4
+        ],
+        [
+          27,
+          2.4
+        ],
+        [
+          27,
+          4.2
+        ],
+        [
+          24,
+          4.2
+        ]
+      ],
+      "texture": "img-be3dd68ef45ce1ae8481271f8fc31d769938af5945842caccef0335e6d486c99",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0a0b96b69d2e140f08ca",
+      "label": "decor-ruins-rubble-w",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          2.6,
+          25
+        ],
+        [
+          5.4,
+          25
+        ],
+        [
+          5.4,
+          26.7
+        ],
+        [
+          2.6,
+          26.7
+        ]
+      ],
+      "texture": "img-5763010fdad3a8e27614c3a7ba69430b5a18ab8d306d1cf0bca71309d098c5cc",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b2e675d2c5b89ab950a4",
+      "label": "decor-ruins-boulder-se",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          22.8,
+          33.2
+        ],
+        [
+          25.6,
+          33.2
+        ],
+        [
+          25.6,
+          34.9
+        ],
+        [
+          22.8,
+          34.9
+        ]
+      ],
+      "texture": "img-33e4551f0c8077fc80bb15658dcd3ec5fc685413d7827bcb5077669e6827c627",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-865a968e5270d6a8d3d4",
+      "label": "decor-ruins-barrels-camp",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          10.6,
+          19.6
+        ],
+        [
+          12.2,
+          19.6
+        ],
+        [
+          12.2,
+          21.2
+        ],
+        [
+          10.6,
+          21.2
+        ]
+      ],
+      "texture": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b1997656f164ea72ec4d",
+      "label": "南侧荒道",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        18.75,
+        32.5
+      ]
+    },
+    {
+      "id": "part-bdcd4b8133a93d350129",
+      "label": "残垣拱门下",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        21.5,
+        10.5
+      ]
+    },
+    {
+      "id": "part-8e5e31c1a6ea475ad592",
+      "label": "营火中心",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        19.5,
+        23
+      ]
+    },
+    {
+      "id": "part-732e5f268c91979e2c98",
+      "locked": true,
+      "label": "石圈营火（强光 15ft）",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        18.8,
+        18.8
+      ],
+      "bright": 9,
+      "dim": 18,
+      "color": "#ff9e4a",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-314478cb9ba9ea889d9f",
+      "locked": true,
+      "label": "行军木棚提灯",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        9.3,
+        23.2
+      ],
+      "bright": 9,
+      "dim": 18,
+      "color": "#ffd17a",
+      "lit": true,
+      "preset": "lamp"
+    }
+  ],
+  "sourceDigest": "a3aabd09fc93ac5be3cda33534bf35c4fe3df698c6f62659d3c2442c860803aa",
+  "theme": "classic-fantasy",
+  "images": [
+    {
+      "id": "img-ba18922dc35b102dd0c2e59c453e8a9fc97c743a6ab37ba8c63eca2ba03eb727",
+      "key": "L2-02",
+      "label": "L2-02"
+    },
+    {
+      "id": "img-a67d39d877e51702a4a22ba08f81181b4593c1f60961eed48039be65403f04a7",
+      "key": "L4-01A",
+      "label": "L4-01A"
+    },
+    {
+      "id": "img-07863843734a540de992ac08e98115d6291d561853e1a7080a18f5fa7d331943",
+      "key": "L4-02A",
+      "label": "L4-02A"
+    },
+    {
+      "id": "img-36611bbc62f5520107887029e361547ddc51d94d3ac01157a714e7b4deeb44ce",
+      "key": "L4-02B",
+      "label": "L4-02B"
+    },
+    {
+      "id": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "key": "L4-02C",
+      "label": "L4-02C"
+    },
+    {
+      "id": "img-ad8e0e420bc3e81c355560c522b81fdbf09189f469a9dafd93e6adf8ba6514ad",
+      "key": "L4-02D",
+      "label": "L4-02D"
+    },
+    {
+      "id": "img-37dd16f69ffd2b2f5afc7fa64b8f3ca83ec5376a80ae622353a29a726b972975",
+      "key": "L4-01C",
+      "label": "L4-01C"
+    },
+    {
+      "id": "img-99c3fb97217fb2c07933b92513b162fdac627a8dd74c0fccf369adf0c58fd3c5",
+      "key": "L4-02E",
+      "label": "L4-02E"
+    },
+    {
+      "id": "img-1a82de4507010cf0bef0e0bb126d441ad655bf7d7d3cf49ed192891f30426f51",
+      "key": "L4-05E",
+      "label": "L4-05E"
+    },
+    {
+      "id": "img-ccaa7a34aa72dd25de4304b7c6940ada6c489ce1006a56200381628459da2789",
+      "key": "L4-05F",
+      "label": "L4-05F"
+    },
+    {
+      "id": "img-b53782705efe39a5259648928b44f68ab4cfe759be134eb1591ae308b73ce3ff",
+      "key": "L4-05G",
+      "label": "L4-05G"
+    },
+    {
+      "id": "img-c02c1109cff5f41ac2b91b7f81c0aa35c70dc180f16779ac9659025ca2a110dd",
+      "key": "cf-l4-weapon-rack",
+      "label": "cf-l4-weapon-rack"
+    },
+    {
+      "id": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "key": "cf-l4-chest-ironbound",
+      "label": "cf-l4-chest-ironbound"
+    },
+    {
+      "id": "img-784b153e55d8ad9b5e41a1b3bfc61cedefb3e0381e13a48c0790fa7174a0dd17",
+      "key": "L4-04C",
+      "label": "L4-04C"
+    },
+    {
+      "id": "img-fbac09b07973a939efd8a106067037c5b9a5a4de6027169181e8431632510bdb",
+      "key": "L4-04A",
+      "label": "L4-04A"
+    },
+    {
+      "id": "img-24160cadef21ce82cfd9c6a1e1142d9247f52793ee342448430fede9f9ca4caa",
+      "key": "L4-04D",
+      "label": "L4-04D"
+    },
+    {
+      "id": "img-b25ea77bedd6d651e83406c99739d59a3b824fb08e95056803deb542cf503f63",
+      "key": "L4-04B",
+      "label": "L4-04B"
+    },
+    {
+      "id": "img-3796de19a91c4e58ee1de9ce113323ad5853a118aedb93079e26266b102ca1bc",
+      "key": "L4-04E",
+      "label": "L4-04E"
+    },
+    {
+      "id": "img-4c0c7b10a07b2690f2276aa990e88e4179b0d83d197e6c228410e8ddeb49f509",
+      "key": "L4-04F",
+      "label": "L4-04F"
+    },
+    {
+      "id": "img-be3dd68ef45ce1ae8481271f8fc31d769938af5945842caccef0335e6d486c99",
+      "key": "illustration-be3dd68ef4",
+      "label": "decor-ruins-rubble-n"
+    },
+    {
+      "id": "img-5763010fdad3a8e27614c3a7ba69430b5a18ab8d306d1cf0bca71309d098c5cc",
+      "key": "p2-fragments",
+      "label": "decor-ruins-rubble-w"
+    },
+    {
+      "id": "img-33e4551f0c8077fc80bb15658dcd3ec5fc685413d7827bcb5077669e6827c627",
+      "key": "p2-slope",
+      "label": "decor-ruins-boulder-se"
+    }
+  ]
+}

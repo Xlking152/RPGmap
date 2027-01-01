@@ -1,3 +1,4 @@
+import {bindMovementId, movementKind} from '../../src/movement/operation-id.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -83,7 +84,9 @@ export async function withCardWorlds(run, {resources, seed} = {}) {
     const snapshot = ()=>exchange(ws,{type:'world.snapshot.request'},m=>m.type==='world.snapshot' && m.reason==='request');
     const world = async ()=>(await snapshot()).state.preferences.worldV2;
     const submit = async (type, body) => {
-      const operationId = randomUUID();
+      const nonce = randomUUID();
+      const operationId = type === 'world.operation' && movementKind(body.operations) === 'ordinary'
+        ? bindMovementId(body.baseRevision, nonce) : nonce;
       return exchange(ws,{type,operationId,...body},m=>m.operationId===operationId && [type+'.ack',type+'.denied'].includes(m.type));
     };
     const apply = async (...operations) => {
@@ -116,7 +119,7 @@ export async function withCardWorlds(run, {resources, seed} = {}) {
       ruleset:{id:pf1eRuleset.id,version:pf1eRuleset.version},mapPackage:{id,version}})).id;
     const a = await create('演武堂'), b = await create('习武场');
     assert.ok(a && b && a!==b);
-    return await run({a,b,activate,request});
+    return await run({a,b,activate,request,temporaryRoot:root});
   } finally {
     await stop();
     await rm(root,{recursive:true,force:true,maxRetries:6,retryDelay:150});

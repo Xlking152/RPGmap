@@ -1,0 +1,28 @@
+{
+  "id": "kit-bazaar-line",
+  "purpose": "庭院晾架",
+  "material": "wood",
+  "source": "素材库/兰州坊市外观/v1/courtyard.png",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    1.4333,
+    1.1667
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "sourceSha256": "32be9fa68abc3cec295a6fb2f3ba1d0e2a7d2fbee7cbbd900a1332985161d85e",
+  "sourceFrame": [
+    632,
+    352,
+    304,
+    249
+  ],
+  "state": "static",
+  "sha256": "78b9a1b67c7ea722fdf81dffb63c812f34fa8800ca6cccb6c4c5407d81dd6413"
+}

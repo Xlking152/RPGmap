@@ -14,7 +14,7 @@ export function usedImages(project, candidates) {
 }
 
 export function mapComposition(input, assets, parents = new Map()) {
-  const { format, schemaVersion, id, version, name, grid, theme, floors, finishes, backgrounds } = input;
+  const { format, schemaVersion, id, version, name, grid, theme, floors, finishes, backgrounds, softEdges } = input;
   const published = new Set([...assets.keys()].map(path => path.split('/').at(-1).split('.')[0]));
   const objects = input.objects.map(({locked, ...object}) => {
     for (const key of art) if (object[key] && !published.has(object[key])) delete object[key];
@@ -30,7 +30,7 @@ export function mapComposition(input, assets, parents = new Map()) {
     owners[item.id] = {id,name,blueprintId,version,mirror,turn,angle,...(title&&title!==name&&{title}),
       ...(item.kind==='stair' && (owner.fixedArt || fixed.has(item.id)) && {fixedArt:true})};
   }
-  return { schema:1, layout:{ format, schemaVersion, id, version, name, grid, theme, floors, finishes, backgrounds, objects }, owners };
+  return { schema:1, layout:{ format, schemaVersion, id, version, name, grid, theme, floors, finishes, backgrounds, softEdges, objects }, owners };
 }
 
 // Validate again even on installed packages. The inventory authenticates the

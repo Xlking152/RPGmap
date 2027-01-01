@@ -1,3 +1,4 @@
+import { assertMeleeReach } from './targeting.js';
 import { parseDiceExpression, rollDice, rollWithRules } from '../dice/index.js';
 import { createDamagePreview } from '../engine/state.js';
 import { resolveStatuses } from '../status/model.js';
@@ -684,11 +685,13 @@ export function executeActionPipeline({
   ruleset?.combat?.normalizeModifiers?.(situationalModifiers);
   const sitDamageBonus = situationalModifiers ? Math.trunc(finite(situationalModifiers.damageBonus, 0)) : 0;
   const reach = ruleset?.actions?.weaponRange?.(action,casterActor);
+  const melee=!maneuver && action.category==='attack' && action.check?.attackType==='melee'
+    && ['single','multi'].includes(action.targeting.mode) && casterToken;
   const targetStage = resolvedTargets || resolveActionTargets({
     action: reach != null && reach !== action.rangeMeters ? { ...action, rangeMeters: reach } : action,
     casterToken,
     casterActor,
-    origin,
+    origin:melee ? casterToken : origin,
     targetPoint,
     headingDeg,
     explicitTargetIds,
@@ -699,6 +702,10 @@ export function executeActionPipeline({
     terrainEnabled,
   });
 
+  if(melee && !context.previewAttack){
+    if(targetStage.outOfRangeTargetIds?.length)throw Object.assign(Error('近战目标超出触及范围'),{code:'target_out_of_range'});
+    for(const t of targetStage.targets)assertMeleeReach(scene,mapPackage,casterToken,t,reach??action.rangeMeters);
+  }
   if (targetStage.pathBlocked) throw new Error('施法路径被实体阻挡，请重新选择落点。');
   if (maneuver) {
     const target = targetStage.targets[0];
@@ -1122,6 +1129,7 @@ export function executeActionPipeline({
         : null),
     targeting: {
       mode: targetStage.mode,
+      ...(melee && {meleeReach:reach??action.rangeMeters}),
       origin: targetStage.origin,
       targetPoint: targetStage.targetPoint,
       targetIds: targetStage.targetIds,

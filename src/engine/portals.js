@@ -1,4 +1,5 @@
 import { resolveActorDisposition } from '../actor/classification.js';
+import { normalizeSceneLights } from '../vision/lighting-model.js';
 import { normalizeFogState } from '../vision/fog.js';
 import { deriveSceneState } from './state.js';
 import {
@@ -55,7 +56,7 @@ function finite(value, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function portalLockedState(portal, scene, mapPackage) {
+export function portalLockedState(portal, scene, mapPackage) {
   if (!portal) return { locked: false, code: null, reason: '' };
   const featureStates = scene?.featureStates || {};
   const doorId = typeof portal.doorId === 'string' ? portal.doorId.trim() : '';
@@ -151,7 +152,7 @@ export function listScenePortals({
   for (const portal of staticPortals) {
     // Stair coordinates are consumed by the walk path. They must not also
     // offer an instant transfer through a destroyed flight of stairs.
-    if (!portal || typeof portal !== 'object' || portal.stair === true) continue;
+    if (!portal || typeof portal !== 'object' || portal.stair === true || portal.chimney === true) continue;
     const entryFloorId = portal.floorId || defaultFloor;
     pushPortal({
       ...portal,
@@ -424,7 +425,7 @@ export function resolvePortalTargetScene({ world, portal, explicitTargetSceneId 
     const key = String(portal.targetSceneKey);
     if (bundleGroupId) {
       const scoped = scenes.find(s => String(s?.bundleGroupId || '') === bundleGroupId && String(s?.sceneKey || '') === key);
-      if (scoped) return scoped;
+      return scoped || null;
     }
     const matched = scenes.find(s => String(s?.sceneKey || '') === key) || byId(key);
     if (matched) return matched;
@@ -457,13 +458,13 @@ export function resolveRegionBundleTemplateScene(world, sourceScene, portal) {
     const entry = templatesByGroup[bundleGroupId][templateKey];
     if (entry) return entry;
   }
-  for (const group of Object.values(templatesByGroup)) {
+  if (!bundleGroupId) for (const group of Object.values(templatesByGroup)) {
     if (group && typeof group === 'object' && group[templateKey]) return group[templateKey];
   }
   const scenes = Array.isArray(world?.scenes) ? world.scenes : [];
   if (bundleGroupId) {
     const scoped = scenes.find(s => String(s?.bundleGroupId || '') === bundleGroupId && String(s?.sceneKey || '') === templateKey);
-    if (scoped) return scoped;
+    return scoped || null;
   }
   return scenes.find(s => String(s?.sceneKey || s?.id) === templateKey) || null;
 }
@@ -471,7 +472,9 @@ export function resolveRegionBundleTemplateScene(world, sourceScene, portal) {
 export function findExistingTemplateInstance(world, sourceScene, portal) {
   const scenes = Array.isArray(world?.scenes) ? world.scenes : [];
   const key = resolveTemplateInstanceKey(portal, sourceScene);
-  return scenes.find(s => isTemplateInstanceScene(s) && (
+  return scenes.find(s => isTemplateInstanceScene(s) &&
+    (!s.parentSceneId || String(s.parentSceneId) === String(sourceScene?.id)) &&
+    (!s.bundleGroupId || !sourceScene?.bundleGroupId || s.bundleGroupId === sourceScene.bundleGroupId) && (
     (s.instanceKey && String(s.instanceKey) === key)
     || (String(s.parentSceneId || '') === String(sourceScene?.id || '')
       && String(s.sourcePortalId || '') === String(portal?.id || ''))
@@ -493,7 +496,14 @@ function snapshotBaselineTokens(tokens = []) {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+function environmentOf(scene) {
+  return JSON.stringify([scene.settings ?? {}, scene.fog ?? null, scene.lights ?? [],
+    scene.fields ?? [], scene.objects ?? [], scene.items ?? [], scene.lighting ?? null,
+    scene.fieldTasks ?? [], scene.defaultMaxVisionMeters ?? null]);
+}
+
 export function buildLazyTemplateInstanceScene({
+  sourceMap = null,
   world,
   sourceScene,
   portal,
@@ -556,11 +566,35 @@ export function buildLazyTemplateInstanceScene({
     targetElevationMeters: finite(portal.sourceElevationMeters, 0),
   };
 
+  const exits = [returnPortal];
+  // Only explicitly paired, unconditional doors on the same source map.
+  // Never infer an exit from a matching name or a different bundle.
+  if (portal.instanceKey && portal.templateSceneKey && portal.targetSpawnPointId) {
+    for (const other of sourceMap?.portals || []) {
+      if (other.id === portal.id || !isLazyTemplatePortal(other)
+          || other.instanceKey !== portal.instanceKey
+          || other.templateSceneKey !== portal.templateSceneKey
+          || !other.targetSpawnPointId || other.targetSpawnPointId === portal.targetSpawnPointId
+          || other.doorId || other.locked || portalLockedState(other,sourceScene,sourceMap).locked) continue;
+      const spawn = templateMapPackage.spawnPoints?.find(p=>p.id===other.targetSpawnPointId);
+      if (!spawn || ![spawn.x,spawn.y,other.x,other.y].every(Number.isFinite)) continue;
+      const id = 'return-'+sanitizeSlug(other.id);
+      if (exits.some(e=>e.id===id)) continue;
+      exits.push({...returnPortal,id,sourceDoorId:other.id,name: (other.label || other.name || other.id)+'（返回）',
+        label:deriveReturnLabel(other,{label:sourceScene.name || '室外'}),
+        floorId:other.targetFloorId || spawn.floorId || primaryFloorId(templateMapPackage),
+        x:spawn.x,y:spawn.y,radiusMeters:finite(other.radiusMeters, DEFAULT_PORTAL_RADIUS_METERS),
+        targetX:other.x,targetY:other.y,targetFloorId:other.floorId || DEFAULT_FLOOR_ID,
+        targetElevationMeters:finite(other.sourceElevationMeters,0)});
+    }
+  }
+
   const bundleGroupId = sourceScene?.bundleGroupId || templateScene?.bundleGroupId || portal?.bundleGroupId || null;
   const bundleName = sourceScene?.bundleName || templateScene?.bundleName || null;
   const parentSceneKey = sourceScene?.sceneKey || null;
 
-  return {
+  const lamps = templateScene?.lights ?? templateMapPackage?.lights?.filter(l=>l.enabled!==false&&l.state!==undefined);
+  const instance = {
     id: sceneId,
     name: String(portal.instanceName || portal.label || portal.name || templateMapPackage?.name || templateId),
     role: 'template-instance',
@@ -588,16 +622,23 @@ export function buildLazyTemplateInstanceScene({
         movementBudgetMetersPerTurn: null,
         defaultDoorInteractionRangeMeters: 2,
       },
-    dynamicPortals: [returnPortal],
+    dynamicPortals: exits,
+    ...(lamps && {lights:normalizeSceneLights(lamps)}),
+    ...(templateScene?.lighting && {lighting:clone(templateScene.lighting)}),
+    ...(templateScene?.fields && {fields:clone(templateScene.fields)}),
     templateBaseline: {
       createdAt: now,
       tokens: snapshotBaselineTokens(clonedTokens),
     },
   };
+  instance.templateBaseline.environment = environmentOf(instance);
+  return instance;
 }
 
 export function isTemplateInstanceDirty(scene, currentNonPcTokens = null) {
   if (!scene) return false;
+  if (scene.templateBaseline?.environment !== undefined &&
+      scene.templateBaseline.environment !== environmentOf(scene)) return true;
   if (scene.dirty === true || scene.npcModified === true) return true;
   if (Array.isArray(scene.sceneEvents) && scene.sceneEvents.length > 0) return true;
   if (scene.featureStates && typeof scene.featureStates === 'object' && Object.keys(scene.featureStates).length > 0) return true;
@@ -629,6 +670,7 @@ export function isTemplateInstanceDirty(scene, currentNonPcTokens = null) {
 export function planTemplateInstanceExit({
   world,
   leavingScene,
+  exitId,
   remainingTokens = [],
   actorsById = new Map(),
   targetScene = null,
@@ -656,8 +698,9 @@ export function planTemplateInstanceExit({
   if (parentScene && leavingScene.sourcePortalId) {
     const existing = Array.isArray(parentScene.exploredPortalIds) ? parentScene.exploredPortalIds.map(String) : [];
     const portalKey = String(leavingScene.sourcePortalId);
-    exploredPortalIds = existing.includes(portalKey) ? existing : [...existing, portalKey];
-    if (!existing.includes(portalKey)) {
+    const actualExit = leavingScene.dynamicPortals?.find(p=>p.id===exitId && p.isReturnPortal);
+    exploredPortalIds = [...new Set([...existing,portalKey,actualExit?.sourceDoorId || portalKey])];
+    if (existing.length !== exploredPortalIds.length) {
       // Must run BEFORE token.upsert into parentScene so stale parent tokens never overwrite newly arrived tokens
       preOps.push({
         type: 'scene.upsert',
@@ -742,6 +785,7 @@ export async function planScenePortalTransfer({ world, portal, sourceScene, mapP
         world,
         sourceScene,
         portal,
+        sourceMap: mapPackage,
         templateMapPackage: targetMap,
         templateScene,
       });
@@ -799,6 +843,7 @@ export async function planScenePortalTransfer({ world, portal, sourceScene, mapP
   const exitPlan = planTemplateInstanceExit({
     world,
     leavingScene: sourceScene,
+    exitId: portal.id,
     remainingTokens: remaining,
     actorsById,
     targetScene,

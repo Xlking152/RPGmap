@@ -99,3 +99,19 @@ test('server-only map presets do not repopulate removed traps or affect other ve
     assert.deepEqual(scene.triggers, []);
   }
 });
+
+test('B25 group stops at earliest entry even for second member, later trap stays armed',()=>{
+ const initial=run(setup(),add('once',[note],{x1:5,y1:2.5,x2:7,y2:4})).state;
+ const scene=current(initial);
+ scene.triggers.push({...structuredClone(scene.triggers[0]),id:'late',rect:{x1:9,y1:1,x2:10,y2:4}});
+ const step=path(12);
+ Object.assign(step.payload,{tokenIds:['one','two'],expectedOrigins:{one:{x:1,y:2},two:{x:1,y:3}}});
+ const result=applyWorldOperations(initial,[step],context);
+ const next=current(result.state);
+ assert.equal(result.results[0].triggered,true);
+ assert.deepEqual(next.triggers.map(t=>t.fired),[['once'],[]]);
+ assert(next.tokens.every(t=>Math.abs(t.x-5)<1e-6));
+ assert.equal(next.tokens[1].y-next.tokens[0].y,1);
+ assert.equal(scene.tokens[0].x,1);
+ console.log(JSON.stringify(result.results[0]));
+});

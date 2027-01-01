@@ -91,6 +91,31 @@ function entry(a, b, r) {
   return start;
 }
 
+// Return a common segment and fraction. Use a point just inside the open
+// rectangle so the normal entry predicate can apply effects exactly once.
+export function firstPartyEntry(world, scene, records) {
+  let stop;
+  for (const {token, origin, route} of records) {
+    const party = world.sceneRouting?.groups?.find(g => g.sceneId === scene.id && g.tokenIds?.includes(token.id));
+    const actor = world.actors.find(a => a.id === token.actorId);
+    if (!actor) continue;
+    let start = origin;
+    for (const [index, end] of route.entries()) {
+      for (const trigger of scene.triggers || []) {
+        if (!trigger.enabled) continue;
+        const key = trigger.mode === 'party' ? 'party:' + (party?.id || actor.partyId || token.partyId || 'default')
+          : trigger.mode === 'token' ? 'token:' + token.id : 'once';
+        if (trigger.mode !== 'repeat' && trigger.fired.includes(key)) continue;
+        const t = entry(start, end, trigger.rect);
+        if (t == null || (stop && index+t >= stop.index+stop.t)) continue;
+        stop = {index,t};
+      }
+      start = end;
+    }
+  }
+  return stop;
+}
+
 function damage(actor, effect, context, notices) {
   let amount = effect.amount;
   const ruleset = context.ruleset;

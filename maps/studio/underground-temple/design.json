@@ -1,0 +1,3510 @@
+{
+  "format": "rpgmap-project",
+  "schemaVersion": 1,
+  "id": "editor-underground-temple",
+  "name": "地下神殿",
+  "version": "1.1.0",
+  "grid": {
+    "cols": 40,
+    "rows": 28,
+    "meters": 1.5
+  },
+  "objects": [
+    {
+      "id": "part-175ef5c1835256f90541",
+      "locked": true,
+      "label": "cloister",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          1.5,
+          1.5
+        ],
+        [
+          58.5,
+          1.5
+        ],
+        [
+          58.5,
+          40.5
+        ],
+        [
+          1.5,
+          40.5
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-18913969582b45986bf0689337b85e87a8b0da62b6af4db69f4aea8881bf4a87",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-e134a6b45054d0adf0cf",
+      "locked": true,
+      "label": "inner-temple",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          13.5,
+          13
+        ],
+        [
+          57,
+          13
+        ],
+        [
+          57,
+          29
+        ],
+        [
+          13.5,
+          29
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-244f482c156c9be0c9e5",
+      "locked": true,
+      "label": "chancel",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          37.5,
+          13
+        ],
+        [
+          57,
+          13
+        ],
+        [
+          57,
+          29
+        ],
+        [
+          37.5,
+          29
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-e2a74f21ed8f6693f2f4dc68fe0b57114567db56f6e030dd42ce0feec9bd6673",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-fd0aae0d701ac9b8ad84",
+      "locked": true,
+      "label": "secret-gallery",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          14.25,
+          2.5
+        ],
+        [
+          35.25,
+          2.5
+        ],
+        [
+          35.25,
+          12.5
+        ],
+        [
+          14.25,
+          12.5
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-891ec22045ba76a4fa565240d7270634ee3cd827e3545156d7f369b5c3bd3d22",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-c5bbc5e7c8363913f9fa",
+      "locked": true,
+      "label": "ossuary",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "surface",
+      "points": [
+        [
+          3,
+          29
+        ],
+        [
+          29,
+          29
+        ],
+        [
+          29,
+          39
+        ],
+        [
+          3,
+          39
+        ]
+      ],
+      "difficult": false,
+      "texture": "img-891ec22045ba76a4fa565240d7270634ee3cd827e3545156d7f369b5c3bd3d22",
+      "textureMode": "tile"
+    },
+    {
+      "id": "part-c175433c381e4fce3ff7",
+      "locked": true,
+      "label": "主殿祭台",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "points": [
+        [
+          39,
+          13.5
+        ],
+        [
+          55.5,
+          13.5
+        ],
+        [
+          55.5,
+          28.5
+        ],
+        [
+          39,
+          28.5
+        ]
+      ],
+      "terrain": "hill",
+      "elevation": 1.5
+    },
+    {
+      "id": "part-7f9ede1f4916309727ee",
+      "locked": true,
+      "label": "下沉圣龛",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "points": [
+        [
+          18,
+          4.5
+        ],
+        [
+          30,
+          4.5
+        ],
+        [
+          30,
+          10.5
+        ],
+        [
+          18,
+          10.5
+        ]
+      ],
+      "terrain": "depression",
+      "elevation": -1.5
+    },
+    {
+      "id": "part-4583a29683898ae1ae55",
+      "locked": true,
+      "label": "北殿外墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        1.5,
+        2.25
+      ],
+      "end": [
+        58.5,
+        2.25
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-54b1bcf1b7cb69e47585",
+      "locked": true,
+      "label": "南殿外墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        1.5,
+        39.75
+      ],
+      "end": [
+        58.5,
+        39.75
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-e261523d53f107c5d56d",
+      "locked": true,
+      "label": "西殿外墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        2.25,
+        3
+      ],
+      "end": [
+        2.25,
+        39
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-56aac09fd45f5487b188",
+      "locked": true,
+      "label": "东殿外墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        57.75,
+        3
+      ],
+      "end": [
+        57.75,
+        39
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-bc24692d96ffc65063eb",
+      "locked": true,
+      "label": "前殿北翼",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        3,
+        12.75
+      ],
+      "end": [
+        9,
+        12.75
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-08511f7dc90cee7fa98e",
+      "locked": true,
+      "label": "前殿石屏",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        14.25,
+        3
+      ],
+      "end": [
+        14.25,
+        18
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-baa6397f74b4ce020951",
+      "locked": true,
+      "label": "前殿南翼",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        14.25,
+        24
+      ],
+      "end": [
+        14.25,
+        30
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-8df55ff769ab2826cfe3",
+      "locked": true,
+      "label": "南廊短墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        3,
+        29.25
+      ],
+      "end": [
+        6,
+        29.25
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-b40b4fb6d75373daae12",
+      "locked": true,
+      "label": "藏室东墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        33.75,
+        3
+      ],
+      "end": [
+        33.75,
+        12
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-c5ab62e538e08e05c2e2",
+      "locked": true,
+      "label": "北殿雕墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        15,
+        12.75
+      ],
+      "end": [
+        24,
+        12.75
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-36cb61545cc7dab79ed0",
+      "locked": true,
+      "label": "北廊石屏",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          24,
+          12
+        ],
+        [
+          28.5,
+          12
+        ],
+        [
+          28.5,
+          13.5
+        ],
+        [
+          24,
+          13.5
+        ]
+      ],
+      "openingState": "door-closed",
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-beebcd204c6511949e66",
+      "locked": true,
+      "label": "北殿回廊",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        28.5,
+        12.75
+      ],
+      "end": [
+        46.5,
+        12.75
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-801c95b3d36b4195baaf",
+      "locked": true,
+      "label": "北殿东翼",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        52.5,
+        12.75
+      ],
+      "end": [
+        57,
+        12.75
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-f73f76fb356b4470e00a",
+      "locked": true,
+      "label": "南殿西侧回廊",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        10.5,
+        29.25
+      ],
+      "end": [
+        13.5,
+        29.25
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-481b7503c33d0ef6bbd2",
+      "locked": true,
+      "label": "南殿遗骨廊",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        15,
+        29.25
+      ],
+      "end": [
+        27,
+        29.25
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-595b766b11d4bdefd512",
+      "locked": true,
+      "label": "南殿东侧回廊",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        33,
+        29.25
+      ],
+      "end": [
+        42,
+        29.25
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-d3b5c8dd18e41cdbba65",
+      "locked": true,
+      "label": "南殿侧室",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        48,
+        29.25
+      ],
+      "end": [
+        57,
+        29.25
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-001366ef9f45bb788681",
+      "locked": true,
+      "label": "圣物库隔墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        36.75,
+        30
+      ],
+      "end": [
+        36.75,
+        34
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-c9c06c69c5ec4dc972df",
+      "locked": true,
+      "label": "圣物库隔墙",
+      "floorId": "L4-1",
+      "kind": "wall",
+      "material": "stone",
+      "thickness": 1.5,
+      "start": [
+        36,
+        38.25
+      ],
+      "end": [
+        37.5,
+        38.25
+      ],
+      "height": 3.6,
+      "texture": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "textureMode": "strip"
+    },
+    {
+      "id": "part-33b49c5d739bb7ebb5b3",
+      "locked": true,
+      "label": "莲柱·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          16.5,
+          14.25
+        ],
+        [
+          19.5,
+          14.25
+        ],
+        [
+          19.5,
+          17.25
+        ],
+        [
+          16.5,
+          17.25
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e2e3cc681f6c722e28d9",
+      "locked": true,
+      "label": "莲柱·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          16.5,
+          24.75
+        ],
+        [
+          19.5,
+          24.75
+        ],
+        [
+          19.5,
+          27.75
+        ],
+        [
+          16.5,
+          27.75
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-83e07cd84764ec4fa837",
+      "locked": true,
+      "label": "莲柱·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          24,
+          14.25
+        ],
+        [
+          27,
+          14.25
+        ],
+        [
+          27,
+          17.25
+        ],
+        [
+          24,
+          17.25
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-78ce90aec5ef119609ab",
+      "locked": true,
+      "label": "莲柱·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          24,
+          24.75
+        ],
+        [
+          27,
+          24.75
+        ],
+        [
+          27,
+          27.75
+        ],
+        [
+          24,
+          27.75
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a2498f97d9c234f305a1",
+      "locked": true,
+      "label": "莲柱·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          33,
+          14.25
+        ],
+        [
+          36,
+          14.25
+        ],
+        [
+          36,
+          17.25
+        ],
+        [
+          33,
+          17.25
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-95754dda9d90e02f17a2",
+      "locked": true,
+      "label": "莲柱·6",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          33,
+          24.75
+        ],
+        [
+          36,
+          24.75
+        ],
+        [
+          36,
+          27.75
+        ],
+        [
+          33,
+          27.75
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-6051305ab594eaba291b",
+      "locked": true,
+      "label": "莲柱·7",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          39,
+          14.25
+        ],
+        [
+          42,
+          14.25
+        ],
+        [
+          42,
+          17.25
+        ],
+        [
+          39,
+          17.25
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-ff0d04ef3a568f216fa6",
+      "locked": true,
+      "label": "莲柱·8",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          39,
+          24.75
+        ],
+        [
+          42,
+          24.75
+        ],
+        [
+          42,
+          27.75
+        ],
+        [
+          39,
+          27.75
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0ff11162415d40eb1079",
+      "locked": true,
+      "label": "莲柱·9",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          51,
+          14.25
+        ],
+        [
+          54,
+          14.25
+        ],
+        [
+          54,
+          17.25
+        ],
+        [
+          51,
+          17.25
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-c12a8267c522988d2941",
+      "locked": true,
+      "label": "莲柱·10",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          51,
+          24.75
+        ],
+        [
+          54,
+          24.75
+        ],
+        [
+          54,
+          27.75
+        ],
+        [
+          51,
+          27.75
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d8eec3e2c270121d8023",
+      "locked": true,
+      "label": "莲柱·11",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          36,
+          4.5
+        ],
+        [
+          39,
+          4.5
+        ],
+        [
+          39,
+          7.5
+        ],
+        [
+          36,
+          7.5
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e1b98b5e189aec8e409a",
+      "locked": true,
+      "label": "莲柱·12",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          43,
+          7.5
+        ],
+        [
+          46,
+          7.5
+        ],
+        [
+          46,
+          10.5
+        ],
+        [
+          43,
+          10.5
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b32091b931bcfa67fd6a",
+      "locked": true,
+      "label": "莲柱·13",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          40,
+          34.5
+        ],
+        [
+          43,
+          34.5
+        ],
+        [
+          43,
+          37.5
+        ],
+        [
+          40,
+          37.5
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2a83c835c57a0d1822e2",
+      "locked": true,
+      "label": "莲柱·14",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          51,
+          31.5
+        ],
+        [
+          54,
+          31.5
+        ],
+        [
+          54,
+          34.5
+        ],
+        [
+          51,
+          34.5
+        ]
+      ],
+      "texture": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-5f7bdc6e0e3430391680",
+      "locked": true,
+      "label": "日轮星盘·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          40.5,
+          16.5
+        ],
+        [
+          49.5,
+          16.5
+        ],
+        [
+          49.5,
+          25.5
+        ],
+        [
+          40.5,
+          25.5
+        ]
+      ],
+      "texture": "img-de0dd77b5f95fef5f53f8d8f496b16646cd013212bdc7b8b43ac012b7398860c",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-00dcc8521dda3ca81901",
+      "locked": true,
+      "label": "嵌铜石板·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          18,
+          19.5
+        ],
+        [
+          21,
+          19.5
+        ],
+        [
+          21,
+          22.5
+        ],
+        [
+          18,
+          22.5
+        ]
+      ],
+      "texture": "img-0eaa16d6e55fc999c881840f19b9c52f3521f0d974b1ba15f58a2e7cd477402e",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8b556df27fb9d49ea4ff",
+      "locked": true,
+      "label": "嵌铜石板·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          24,
+          19.5
+        ],
+        [
+          27,
+          19.5
+        ],
+        [
+          27,
+          22.5
+        ],
+        [
+          24,
+          22.5
+        ]
+      ],
+      "texture": "img-0eaa16d6e55fc999c881840f19b9c52f3521f0d974b1ba15f58a2e7cd477402e",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-137e2da06bdccfc8279b",
+      "locked": true,
+      "label": "嵌铜石板·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          30,
+          19.5
+        ],
+        [
+          33,
+          19.5
+        ],
+        [
+          33,
+          22.5
+        ],
+        [
+          30,
+          22.5
+        ]
+      ],
+      "texture": "img-0eaa16d6e55fc999c881840f19b9c52f3521f0d974b1ba15f58a2e7cd477402e",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a8f26edaedc354e3372e",
+      "locked": true,
+      "label": "嵌铜石板·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          18,
+          5.25
+        ],
+        [
+          21,
+          5.25
+        ],
+        [
+          21,
+          8.25
+        ],
+        [
+          18,
+          8.25
+        ]
+      ],
+      "texture": "img-0eaa16d6e55fc999c881840f19b9c52f3521f0d974b1ba15f58a2e7cd477402e",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8eb02f2068b82e67379d",
+      "locked": true,
+      "label": "嵌铜石板·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          27,
+          5.25
+        ],
+        [
+          30,
+          5.25
+        ],
+        [
+          30,
+          8.25
+        ],
+        [
+          27,
+          8.25
+        ]
+      ],
+      "texture": "img-0eaa16d6e55fc999c881840f19b9c52f3521f0d974b1ba15f58a2e7cd477402e",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-5a10c22e00d471b982bf",
+      "locked": true,
+      "label": "嵌铜石板·6",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          51,
+          19.5
+        ],
+        [
+          54,
+          19.5
+        ],
+        [
+          54,
+          22.5
+        ],
+        [
+          51,
+          22.5
+        ]
+      ],
+      "texture": "img-0eaa16d6e55fc999c881840f19b9c52f3521f0d974b1ba15f58a2e7cd477402e",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a6e88ad6852805516632",
+      "locked": true,
+      "label": "青焰灯·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          16,
+          17.75
+        ],
+        [
+          17.5,
+          17.75
+        ],
+        [
+          17.5,
+          19.25
+        ],
+        [
+          16,
+          19.25
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-01f110f4cde6422f79bd",
+      "locked": true,
+      "label": "青焰灯·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          16,
+          22.75
+        ],
+        [
+          17.5,
+          22.75
+        ],
+        [
+          17.5,
+          24.25
+        ],
+        [
+          16,
+          24.25
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-1494d5e8ecbead5fed32",
+      "locked": true,
+      "label": "青焰灯·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          27.75,
+          14.25
+        ],
+        [
+          29.25,
+          14.25
+        ],
+        [
+          29.25,
+          15.75
+        ],
+        [
+          27.75,
+          15.75
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-15164f06beb89b02dd26",
+      "locked": true,
+      "label": "青焰灯·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          27.75,
+          26.25
+        ],
+        [
+          29.25,
+          26.25
+        ],
+        [
+          29.25,
+          27.75
+        ],
+        [
+          27.75,
+          27.75
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-f5e60538716b1d625794",
+      "locked": true,
+      "label": "青焰灯·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          39,
+          17.25
+        ],
+        [
+          40.5,
+          17.25
+        ],
+        [
+          40.5,
+          18.75
+        ],
+        [
+          39,
+          18.75
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-680a66079d180a7101fd",
+      "locked": true,
+      "label": "青焰灯·6",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          39,
+          23.25
+        ],
+        [
+          40.5,
+          23.25
+        ],
+        [
+          40.5,
+          24.75
+        ],
+        [
+          39,
+          24.75
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-ecd91c8677debad43acb",
+      "locked": true,
+      "label": "青焰灯·7",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          52.5,
+          17.25
+        ],
+        [
+          54,
+          17.25
+        ],
+        [
+          54,
+          18.75
+        ],
+        [
+          52.5,
+          18.75
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0e453bba83956e3b3b9c",
+      "locked": true,
+      "label": "青焰灯·8",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          52.5,
+          23.25
+        ],
+        [
+          54,
+          23.25
+        ],
+        [
+          54,
+          24.75
+        ],
+        [
+          52.5,
+          24.75
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9fbcef3087ae57f34e79",
+      "locked": true,
+      "label": "青焰灯·9",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          17,
+          9.5
+        ],
+        [
+          18.5,
+          9.5
+        ],
+        [
+          18.5,
+          11
+        ],
+        [
+          17,
+          11
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-73ac75abae4eeacf2178",
+      "locked": true,
+      "label": "青焰灯·10",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          30,
+          5.5
+        ],
+        [
+          31.5,
+          5.5
+        ],
+        [
+          31.5,
+          7
+        ],
+        [
+          30,
+          7
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-511bcef320130fe318d7",
+      "locked": true,
+      "label": "青焰灯·11",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          44,
+          34.5
+        ],
+        [
+          45.5,
+          34.5
+        ],
+        [
+          45.5,
+          36
+        ],
+        [
+          44,
+          36
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-98d91ae08ea9af49ca13",
+      "locked": true,
+      "label": "青焰灯·12",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          8.5,
+          8.25
+        ],
+        [
+          10,
+          8.25
+        ],
+        [
+          10,
+          9.75
+        ],
+        [
+          8.5,
+          9.75
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-7668fd1e8810072491a7",
+      "locked": true,
+      "label": "青焰灯·13",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          5.25,
+          25.5
+        ],
+        [
+          6.75,
+          25.5
+        ],
+        [
+          6.75,
+          27
+        ],
+        [
+          5.25,
+          27
+        ]
+      ],
+      "texture": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a2f224b746de68c6552f",
+      "locked": true,
+      "label": "祭祀烛架·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          5,
+          14.25
+        ],
+        [
+          6.2,
+          14.25
+        ],
+        [
+          6.2,
+          15.45
+        ],
+        [
+          5,
+          15.45
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d745fc70b6fad447ce42",
+      "locked": true,
+      "label": "祭祀烛架·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          38.5,
+          7.2
+        ],
+        [
+          39.7,
+          7.2
+        ],
+        [
+          39.7,
+          8.4
+        ],
+        [
+          38.5,
+          8.4
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2a0c2c95c0051f82f7f3",
+      "locked": true,
+      "label": "祭祀烛架·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          54.5,
+          9
+        ],
+        [
+          55.7,
+          9
+        ],
+        [
+          55.7,
+          10.2
+        ],
+        [
+          54.5,
+          10.2
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-ebb00b9c6ff5f0e58bdb",
+      "locked": true,
+      "label": "祭祀烛架·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          21.5,
+          34.5
+        ],
+        [
+          22.7,
+          34.5
+        ],
+        [
+          22.7,
+          35.7
+        ],
+        [
+          21.5,
+          35.7
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8419881921b15b2dec97",
+      "locked": true,
+      "label": "祭祀烛架·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          54.5,
+          36.5
+        ],
+        [
+          55.7,
+          36.5
+        ],
+        [
+          55.7,
+          37.7
+        ],
+        [
+          54.5,
+          37.7
+        ]
+      ],
+      "texture": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-cb4313721d792d92a33b",
+      "locked": true,
+      "label": "圣物匣·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          21,
+          4.5
+        ],
+        [
+          22.5,
+          4.5
+        ],
+        [
+          22.5,
+          6
+        ],
+        [
+          21,
+          6
+        ]
+      ],
+      "texture": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-34a02e49fc923355d7b2",
+      "locked": true,
+      "label": "圣物匣·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          22.5,
+          4.5
+        ],
+        [
+          24,
+          4.5
+        ],
+        [
+          24,
+          6
+        ],
+        [
+          22.5,
+          6
+        ]
+      ],
+      "texture": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-1f9e1da9867a74a67027",
+      "locked": true,
+      "label": "圣物匣·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          24,
+          4.5
+        ],
+        [
+          25.5,
+          4.5
+        ],
+        [
+          25.5,
+          6
+        ],
+        [
+          24,
+          6
+        ]
+      ],
+      "texture": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-b67c4c273278773ed669",
+      "locked": true,
+      "label": "圣物匣·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          47.25,
+          36.5
+        ],
+        [
+          48.75,
+          36.5
+        ],
+        [
+          48.75,
+          38
+        ],
+        [
+          47.25,
+          38
+        ]
+      ],
+      "texture": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-94cc9360c8e8503cd2d2",
+      "locked": true,
+      "label": "圣物匣·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          50,
+          36.5
+        ],
+        [
+          51.5,
+          36.5
+        ],
+        [
+          51.5,
+          38
+        ],
+        [
+          50,
+          38
+        ]
+      ],
+      "texture": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-13e00fa901e41ec8634a",
+      "locked": true,
+      "label": "经卷架·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          37.5,
+          3.25
+        ],
+        [
+          40.5,
+          3.25
+        ],
+        [
+          40.5,
+          4.75
+        ],
+        [
+          37.5,
+          4.75
+        ]
+      ],
+      "texture": "img-6e2ce4782d7c75a442f0c197ccbfbbcc5437f6286dcf2561076053b22e00b085",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-fe0bacfbcdbb1bad6b9c",
+      "locked": true,
+      "label": "经卷架·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          41.2,
+          3.25
+        ],
+        [
+          44.2,
+          3.25
+        ],
+        [
+          44.2,
+          4.75
+        ],
+        [
+          41.2,
+          4.75
+        ]
+      ],
+      "texture": "img-6e2ce4782d7c75a442f0c197ccbfbbcc5437f6286dcf2561076053b22e00b085",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-5cdd248c5315a32708a0",
+      "locked": true,
+      "label": "经卷架·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          52.5,
+          3.25
+        ],
+        [
+          55.5,
+          3.25
+        ],
+        [
+          55.5,
+          4.75
+        ],
+        [
+          52.5,
+          4.75
+        ]
+      ],
+      "texture": "img-6e2ce4782d7c75a442f0c197ccbfbbcc5437f6286dcf2561076053b22e00b085",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8498acfd9125119cd9c6",
+      "locked": true,
+      "label": "经卷架·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          5.1,
+          3.25
+        ],
+        [
+          8.1,
+          3.25
+        ],
+        [
+          8.1,
+          4.75
+        ],
+        [
+          5.1,
+          4.75
+        ]
+      ],
+      "texture": "img-6e2ce4782d7c75a442f0c197ccbfbbcc5437f6286dcf2561076053b22e00b085",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-332db69c3e993573aca4",
+      "locked": true,
+      "label": "青铜祭桌·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          54,
+          18
+        ],
+        [
+          56.4,
+          18
+        ],
+        [
+          56.4,
+          22.8
+        ],
+        [
+          54,
+          22.8
+        ]
+      ],
+      "texture": "img-613fb92988f332ada3e9846c3297c1f6d9552c5a32d65477f0edf3e254367f2d",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d84d582116e4c80c8329",
+      "locked": true,
+      "label": "青铜祭桌·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          18.75,
+          35.75
+        ],
+        [
+          23.25,
+          35.75
+        ],
+        [
+          23.25,
+          38
+        ],
+        [
+          18.75,
+          38
+        ]
+      ],
+      "texture": "img-613fb92988f332ada3e9846c3297c1f6d9552c5a32d65477f0edf3e254367f2d",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-40bc91bb4d05589b07ba",
+      "locked": true,
+      "label": "青铜祭桌·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          14.25,
+          35.7
+        ],
+        [
+          18.75,
+          35.7
+        ],
+        [
+          18.75,
+          37.95
+        ],
+        [
+          14.25,
+          37.95
+        ]
+      ],
+      "texture": "img-613fb92988f332ada3e9846c3297c1f6d9552c5a32d65477f0edf3e254367f2d",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0fc8be92d38f5ae3d9c0",
+      "locked": true,
+      "label": "坍塌石柱·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          4,
+          30.5
+        ],
+        [
+          10.2,
+          30.5
+        ],
+        [
+          10.2,
+          34.4
+        ],
+        [
+          4,
+          34.4
+        ]
+      ],
+      "texture": "img-ad8e0e420bc3e81c355560c522b81fdbf09189f469a9dafd93e6adf8ba6514ad",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-183c2f6f2d2f85cfa3a2",
+      "locked": true,
+      "label": "坍塌石柱·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          14.25,
+          30.5
+        ],
+        [
+          19.05,
+          30.5
+        ],
+        [
+          19.05,
+          33.5
+        ],
+        [
+          14.25,
+          33.5
+        ]
+      ],
+      "texture": "img-ad8e0e420bc3e81c355560c522b81fdbf09189f469a9dafd93e6adf8ba6514ad",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0a25a4d8b37561789691",
+      "locked": true,
+      "label": "坍塌石柱·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          28,
+          35.75
+        ],
+        [
+          33,
+          35.75
+        ],
+        [
+          33,
+          38.9
+        ],
+        [
+          28,
+          38.9
+        ]
+      ],
+      "texture": "img-ad8e0e420bc3e81c355560c522b81fdbf09189f469a9dafd93e6adf8ba6514ad",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-dfc4969069b47d89033d",
+      "locked": true,
+      "label": "坍塌石柱·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          38.75,
+          30.5
+        ],
+        [
+          43.25,
+          30.5
+        ],
+        [
+          43.25,
+          33.3
+        ],
+        [
+          38.75,
+          33.3
+        ]
+      ],
+      "texture": "img-ad8e0e420bc3e81c355560c522b81fdbf09189f469a9dafd93e6adf8ba6514ad",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-136db9dae06ecce7565b",
+      "locked": true,
+      "label": "坍塌石柱·5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          4,
+          6
+        ],
+        [
+          8.3,
+          6
+        ],
+        [
+          8.3,
+          8.7
+        ],
+        [
+          4,
+          8.7
+        ]
+      ],
+      "texture": "img-ad8e0e420bc3e81c355560c522b81fdbf09189f469a9dafd93e6adf8ba6514ad",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-26975021119c2369135f",
+      "locked": true,
+      "label": "断柱残基·1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          10,
+          5
+        ],
+        [
+          13,
+          5
+        ],
+        [
+          13,
+          8
+        ],
+        [
+          10,
+          8
+        ]
+      ],
+      "texture": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8b1921ce8435eb149d48",
+      "locked": true,
+      "label": "断柱残基·2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          11,
+          33
+        ],
+        [
+          13.8,
+          33
+        ],
+        [
+          13.8,
+          35.8
+        ],
+        [
+          11,
+          35.8
+        ]
+      ],
+      "texture": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-19a32bd6da65281b30c3",
+      "locked": true,
+      "label": "断柱残基·3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          24,
+          31.6
+        ],
+        [
+          27.4,
+          31.6
+        ],
+        [
+          27.4,
+          35
+        ],
+        [
+          24,
+          35
+        ]
+      ],
+      "texture": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-cefb7026d2e872623895",
+      "locked": true,
+      "label": "断柱残基·4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          53.5,
+          5.5
+        ],
+        [
+          56,
+          5.5
+        ],
+        [
+          56,
+          8
+        ],
+        [
+          53.5,
+          8
+        ]
+      ],
+      "texture": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-154b7ad8cb47c0ab01e4",
+      "label": "detail-1",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          36,
+          17.7
+        ],
+        [
+          39.3,
+          17.7
+        ],
+        [
+          39.3,
+          24.3
+        ],
+        [
+          36,
+          24.3
+        ]
+      ],
+      "texture": "img-84b02bc9886d733a60e6099e3782f43f8f87b7525184d7e2e8ecaa1c62acffca",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0915eb131e166172488e",
+      "label": "detail-2",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          23,
+          9
+        ],
+        [
+          29,
+          9
+        ],
+        [
+          29,
+          12
+        ],
+        [
+          23,
+          12
+        ]
+      ],
+      "texture": "img-84b02bc9886d733a60e6099e3782f43f8f87b7525184d7e2e8ecaa1c62acffca",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2071f5aeb283417652ad",
+      "label": "detail-3",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          4.8,
+          16.5
+        ],
+        [
+          9.3,
+          16.5
+        ],
+        [
+          9.3,
+          25.5
+        ],
+        [
+          4.8,
+          25.5
+        ]
+      ],
+      "texture": "img-84b02bc9886d733a60e6099e3782f43f8f87b7525184d7e2e8ecaa1c62acffca",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-2977f9c55abd0f1990cd",
+      "label": "detail-4",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          9.75,
+          17.25
+        ],
+        [
+          12.75,
+          17.25
+        ],
+        [
+          12.75,
+          24.75
+        ],
+        [
+          9.75,
+          24.75
+        ]
+      ],
+      "texture": "img-025a003aaa09b99f335718b0aefa2b8f61dadfc429284a8e34ef78e41feeeaed",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-e77baac9f9adcf6b3fbb",
+      "label": "detail-5",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          15,
+          20.25
+        ],
+        [
+          21,
+          20.25
+        ],
+        [
+          21,
+          21.75
+        ],
+        [
+          15,
+          21.75
+        ]
+      ],
+      "texture": "img-1e472634e9a547f6c1632273984dd9b83b92649999cecc65a671956d978320ea",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9d0f84d16c8ca2ae27da",
+      "label": "detail-6",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          21,
+          20.25
+        ],
+        [
+          27,
+          20.25
+        ],
+        [
+          27,
+          21.75
+        ],
+        [
+          21,
+          21.75
+        ]
+      ],
+      "texture": "img-1e472634e9a547f6c1632273984dd9b83b92649999cecc65a671956d978320ea",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0161757c3bfe388bdf68",
+      "label": "detail-7",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          27,
+          20.25
+        ],
+        [
+          33,
+          20.25
+        ],
+        [
+          33,
+          21.75
+        ],
+        [
+          27,
+          21.75
+        ]
+      ],
+      "texture": "img-1e472634e9a547f6c1632273984dd9b83b92649999cecc65a671956d978320ea",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-0d632bef7cefeec157bb",
+      "label": "detail-8",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          33,
+          20.25
+        ],
+        [
+          39,
+          20.25
+        ],
+        [
+          39,
+          21.75
+        ],
+        [
+          33,
+          21.75
+        ]
+      ],
+      "texture": "img-1e472634e9a547f6c1632273984dd9b83b92649999cecc65a671956d978320ea",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-476ff7d2aad4f677e3e1",
+      "label": "detail-9",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          48.75,
+          3
+        ],
+        [
+          52.35,
+          3
+        ],
+        [
+          52.35,
+          12
+        ],
+        [
+          48.75,
+          12
+        ]
+      ],
+      "texture": "img-025a003aaa09b99f335718b0aefa2b8f61dadfc429284a8e34ef78e41feeeaed",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-48a389d18c70b8a0dd5d",
+      "label": "detail-10",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          43.5,
+          30
+        ],
+        [
+          47.1,
+          30
+        ],
+        [
+          47.1,
+          39
+        ],
+        [
+          43.5,
+          39
+        ]
+      ],
+      "texture": "img-025a003aaa09b99f335718b0aefa2b8f61dadfc429284a8e34ef78e41feeeaed",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-728a9aa323d94f534bf1",
+      "label": "detail-11",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          3.5,
+          11
+        ],
+        [
+          12.5,
+          11
+        ],
+        [
+          12.5,
+          17
+        ],
+        [
+          3.5,
+          17
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a2b8840d846f1182c4f2",
+      "label": "detail-12",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          14,
+          16
+        ],
+        [
+          23,
+          16
+        ],
+        [
+          23,
+          22
+        ],
+        [
+          14,
+          22
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-535cb4bc898d68762cf7",
+      "label": "detail-13",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          25,
+          11
+        ],
+        [
+          33,
+          11
+        ],
+        [
+          33,
+          16
+        ],
+        [
+          25,
+          16
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-3122ddf5a6d308a9a763",
+      "label": "detail-14",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          29,
+          24
+        ],
+        [
+          36,
+          24
+        ],
+        [
+          36,
+          29
+        ],
+        [
+          29,
+          29
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-500775f6e8a9cbea46b9",
+      "label": "detail-15",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          45,
+          15
+        ],
+        [
+          55,
+          15
+        ],
+        [
+          55,
+          21
+        ],
+        [
+          45,
+          21
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-9eb2bc2bb1fb3ab9491a",
+      "label": "detail-16",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          4,
+          31
+        ],
+        [
+          12,
+          31
+        ],
+        [
+          12,
+          37
+        ],
+        [
+          4,
+          37
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-28b9b32c4e892eafa69a",
+      "label": "detail-17",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          15,
+          32
+        ],
+        [
+          23,
+          32
+        ],
+        [
+          23,
+          38
+        ],
+        [
+          15,
+          38
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-acbc18e53df3c09feb0e",
+      "label": "detail-18",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          29,
+          34
+        ],
+        [
+          36,
+          34
+        ],
+        [
+          36,
+          39
+        ],
+        [
+          29,
+          39
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-a34d1e82e3baec37de43",
+      "label": "detail-19",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          51,
+          33
+        ],
+        [
+          58,
+          33
+        ],
+        [
+          58,
+          39
+        ],
+        [
+          51,
+          39
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-102919383f6e880ab91c",
+      "label": "detail-20",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          26.5,
+          4
+        ],
+        [
+          33.5,
+          4
+        ],
+        [
+          33.5,
+          10
+        ],
+        [
+          26.5,
+          10
+        ]
+      ],
+      "texture": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-c77523013560d4d2a5d8",
+      "label": "detail-21",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          2,
+          2
+        ],
+        [
+          9,
+          2
+        ],
+        [
+          9,
+          7
+        ],
+        [
+          2,
+          7
+        ]
+      ],
+      "texture": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-33bd092ce6e945e05a9c",
+      "label": "detail-22",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          9,
+          8
+        ],
+        [
+          14.5,
+          8
+        ],
+        [
+          14.5,
+          12
+        ],
+        [
+          9,
+          12
+        ]
+      ],
+      "texture": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-93caf3e844a35c91b1b0",
+      "label": "detail-23",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          10,
+          25
+        ],
+        [
+          16,
+          25
+        ],
+        [
+          16,
+          30
+        ],
+        [
+          10,
+          30
+        ]
+      ],
+      "texture": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-07ae885d18b9ca8074eb",
+      "label": "detail-24",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          4.5,
+          32.4
+        ],
+        [
+          12.5,
+          32.4
+        ],
+        [
+          12.5,
+          38.4
+        ],
+        [
+          4.5,
+          38.4
+        ]
+      ],
+      "texture": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-d7cec985e59a9a659720",
+      "label": "detail-25",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          17,
+          32.2
+        ],
+        [
+          26,
+          32.2
+        ],
+        [
+          26,
+          38.2
+        ],
+        [
+          17,
+          38.2
+        ]
+      ],
+      "texture": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-14fdf3354056b1d517d9",
+      "label": "detail-26",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          25,
+          29
+        ],
+        [
+          31,
+          29
+        ],
+        [
+          31,
+          33
+        ],
+        [
+          25,
+          33
+        ]
+      ],
+      "texture": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-4c5256791e416ebacbeb",
+      "label": "detail-27",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          51,
+          35
+        ],
+        [
+          56.4,
+          35
+        ],
+        [
+          56.4,
+          39
+        ],
+        [
+          51,
+          39
+        ]
+      ],
+      "texture": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-3cb5d57505ef9ae3a942",
+      "label": "detail-28",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          31,
+          5
+        ],
+        [
+          37.2,
+          5
+        ],
+        [
+          37.2,
+          9
+        ],
+        [
+          31,
+          9
+        ]
+      ],
+      "texture": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-8f4c8bab8cef2df6cc3c",
+      "label": "detail-29",
+      "floorId": "L4-1",
+      "kind": "ground",
+      "terrain": "prop",
+      "points": [
+        [
+          53,
+          3
+        ],
+        [
+          57,
+          3
+        ],
+        [
+          57,
+          6
+        ],
+        [
+          53,
+          6
+        ]
+      ],
+      "texture": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "textureMode": "contain"
+    },
+    {
+      "id": "part-81e5334be29f884059b4",
+      "label": "西殿石阶",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        7.5,
+        21
+      ]
+    },
+    {
+      "id": "part-7c4d0ecd6349f056b8e8",
+      "label": "北侧回廊",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        49.5,
+        7.5
+      ]
+    },
+    {
+      "id": "part-2966128e81d1b60185ae",
+      "label": "日轮祭坛",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        48.75,
+        16.5
+      ]
+    },
+    {
+      "id": "part-9d18c5c81e2105d818cd",
+      "label": "南侧遗骨廊",
+      "floorId": "L4-1",
+      "kind": "spawn",
+      "at": [
+        30,
+        32.25
+      ]
+    },
+    {
+      "id": "part-063bf813ebd3138f1f88",
+      "locked": true,
+      "label": "青焰灯·1光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        16.75,
+        18.5
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-eef9aa08984e390c44bd",
+      "locked": true,
+      "label": "青焰灯·2光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        16.75,
+        23.5
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-104eaeeabbb060442197",
+      "locked": true,
+      "label": "青焰灯·3光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        28.5,
+        15
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-eefbd153162ca8a8b285",
+      "locked": true,
+      "label": "青焰灯·4光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        28.5,
+        27
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-3e3323a7b3f7d18893ad",
+      "locked": true,
+      "label": "青焰灯·5光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        39.75,
+        18
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-d5ecf334ba0f7681008a",
+      "locked": true,
+      "label": "青焰灯·6光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        39.75,
+        24
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-d4cc2c8afb65d9c91682",
+      "locked": true,
+      "label": "青焰灯·7光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        53.25,
+        18
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-7bd538097b5833edcd77",
+      "locked": true,
+      "label": "青焰灯·8光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        53.25,
+        24
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-fa9608232c66b50b629f",
+      "locked": true,
+      "label": "青焰灯·9光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        17.75,
+        10.25
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-e202c3cf3cfcbee17ac5",
+      "locked": true,
+      "label": "青焰灯·10光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        30.75,
+        6.25
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-3d2a0748c84ae2a83b98",
+      "locked": true,
+      "label": "青焰灯·11光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        44.75,
+        35.25
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-a5298688cfdc8fa4ddf3",
+      "locked": true,
+      "label": "青焰灯·12光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        9.25,
+        9
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-1d01637d5b3ecfd31ddf",
+      "locked": true,
+      "label": "青焰灯·13光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        6,
+        26.25
+      ],
+      "bright": 3,
+      "dim": 6,
+      "color": "#88efd7",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-3b02f46a5b2b4945d0d4",
+      "locked": true,
+      "label": "祭祀烛架·1光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        5.6,
+        14.85
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffb357",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-55dbce446f71ef3426e9",
+      "locked": true,
+      "label": "祭祀烛架·2光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        39.1,
+        7.8
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffb357",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-f745e8a0042c7587fa5e",
+      "locked": true,
+      "label": "祭祀烛架·3光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        55.1,
+        9.6
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffb357",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-8ea814ccfab25472085e",
+      "locked": true,
+      "label": "祭祀烛架·4光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        22.1,
+        35.1
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffb357",
+      "lit": true,
+      "preset": "lamp"
+    },
+    {
+      "id": "part-738e4a3f75bd20496c74",
+      "locked": true,
+      "label": "祭祀烛架·5光源",
+      "floorId": "L4-1",
+      "kind": "light",
+      "at": [
+        55.1,
+        37.1
+      ],
+      "bright": 6,
+      "dim": 12,
+      "color": "#ffb357",
+      "lit": true,
+      "preset": "lamp"
+    }
+  ],
+  "sourceDigest": "a00c9c34cc08da4ebd63b65def17d10197a2c479963902429be50beb22479354",
+  "theme": "classic-fantasy",
+  "images": [
+    {
+      "id": "img-18913969582b45986bf0689337b85e87a8b0da62b6af4db69f4aea8881bf4a87",
+      "key": "v4-l2-basalt",
+      "label": "v4-l2-basalt"
+    },
+    {
+      "id": "img-70528bc5a5caf1b2f6a90b452a407244b1c7241f122206121c642206eac9acdd",
+      "key": "se-l2-song-interior-brick-floor",
+      "label": "se-l2-song-interior-brick-floor"
+    },
+    {
+      "id": "img-e2a74f21ed8f6693f2f4dc68fe0b57114567db56f6e030dd42ce0feec9bd6673",
+      "key": "v4-l2-quay",
+      "label": "v4-l2-quay"
+    },
+    {
+      "id": "img-891ec22045ba76a4fa565240d7270634ee3cd827e3545156d7f369b5c3bd3d22",
+      "key": "L2-03",
+      "label": "L2-03"
+    },
+    {
+      "id": "img-0cbbba91dc761000c7921e8a3bc073a23a2f79bcef904b1a40cd4a6d3b799bcc",
+      "key": "v4-l4-parapet",
+      "label": "v4-l4-parapet"
+    },
+    {
+      "id": "img-714eb5134d0971e947f7b8d02137a8c9f426379f481bfe4fb164402302876bfd",
+      "key": "v4-l4-lotus",
+      "label": "v4-l4-lotus"
+    },
+    {
+      "id": "img-de0dd77b5f95fef5f53f8d8f496b16646cd013212bdc7b8b43ac012b7398860c",
+      "key": "v4-l4-sunwheel",
+      "label": "v4-l4-sunwheel"
+    },
+    {
+      "id": "img-0eaa16d6e55fc999c881840f19b9c52f3521f0d974b1ba15f58a2e7cd477402e",
+      "key": "v4-l4-rosette",
+      "label": "v4-l4-rosette"
+    },
+    {
+      "id": "img-98538384f3fe8406a2091a6ca25ace86db21d825a61b19ee09184ad4c5b582d8",
+      "key": "v4-l4-votive",
+      "label": "v4-l4-votive"
+    },
+    {
+      "id": "img-96184731e091d2bc91fa7666e3b53f24ff88d8e0f11c1092c6b6bffa616fca84",
+      "key": "cf-l4-candelabra-torch",
+      "label": "cf-l4-candelabra-torch"
+    },
+    {
+      "id": "img-a2f6e805bcb964c8c73498a8bad1aad098e4cd358b3e36be3e38e3b4f6da64ec",
+      "key": "cf-l4-chest-ironbound",
+      "label": "cf-l4-chest-ironbound"
+    },
+    {
+      "id": "img-6e2ce4782d7c75a442f0c197ccbfbbcc5437f6286dcf2561076053b22e00b085",
+      "key": "cf-l4-bookshelf-oak",
+      "label": "cf-l4-bookshelf-oak"
+    },
+    {
+      "id": "img-613fb92988f332ada3e9846c3297c1f6d9552c5a32d65477f0edf3e254367f2d",
+      "key": "cf-l4-desk-alchemist",
+      "label": "cf-l4-desk-alchemist"
+    },
+    {
+      "id": "img-ad8e0e420bc3e81c355560c522b81fdbf09189f469a9dafd93e6adf8ba6514ad",
+      "key": "L4-02D",
+      "label": "L4-02D"
+    },
+    {
+      "id": "img-602de20789144eef330b86987ad78323d7cad78c0f596e4d8fbd45afb040757f",
+      "key": "L4-02C",
+      "label": "L4-02C"
+    },
+    {
+      "id": "img-84b02bc9886d733a60e6099e3782f43f8f87b7525184d7e2e8ecaa1c62acffca",
+      "key": "v4-l2-threshold",
+      "label": "v4-l2-threshold"
+    },
+    {
+      "id": "img-987077688cf506fcc40ccf7111e1ef589b80e0a6349c9bb0d7b318f088bf0023",
+      "key": "v4-l2-banner",
+      "label": "v4-l2-banner"
+    },
+    {
+      "id": "img-1e472634e9a547f6c1632273984dd9b83b92649999cecc65a671956d978320ea",
+      "key": "v4-l2-procession",
+      "label": "v4-l2-procession"
+    },
+    {
+      "id": "img-5b4f468c66d1aebd4b802fa84d08e8363143e2b9124492818ebffcbcdb564748",
+      "key": "v4-l2-dust",
+      "label": "v4-l2-dust"
+    },
+    {
+      "id": "img-735af571a5fb1fd066b844b3c6448fae53d62a9d4271c6b143cfe275fb8a4009",
+      "key": "v4-l2-scree",
+      "label": "v4-l2-scree"
+    },
+    {
+      "id": "img-025a003aaa09b99f335718b0aefa2b8f61dadfc429284a8e34ef78e41feeeaed",
+      "key": "illustration-025a003aaa",
+      "label": "detail-4"
+    }
+  ],
+  "floors": [
+    {
+      "id": "L4-1",
+      "n": 1,
+      "height": 3,
+      "name": "日轮地宫"
+    }
+  ]
+}

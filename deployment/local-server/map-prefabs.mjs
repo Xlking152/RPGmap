@@ -101,6 +101,36 @@ for(const [theme,base,ruin,rows] of [
     ['v4-l4-freight','橡木货箱',1.4,1.4],['v4-l4-spices','香料篮',1.4,1.4],['v4-l4-tarpaulin','蓝布货垛',3,2]]],
 ])for(const [k,name,w,h] of rows)stamp(base+k,name,theme,'陈设',/桌与|桌椅|宴桌/.test(name)?'table':'prop',w,h,ruin);
 
+// 城南陈设按实物米数放置。茶肆屋顶独立揭顶，无额外墙体、光源或交互。
+for (const [key,name,w,h] of [
+  ['tea','青瓷茶案',1.32,1.34],
+  ['meal','点心食案',1.72,1.34],
+  ['seat','藤面圆凳',0.52,0.56],
+  ['tins','茶叶与锡罐',1.02,0.79],
+  ['jars','陶瓮与酱坛',1.18,1.16],
+  ['fruit','竹篮鲜柿',0.7,0.71],
+  ['line','庭院晾架',2.15,1.75],
+  ['hob','灰石铁锅灶',1.42,1.46],
+  ['grain','粟米粮台',1.62,1.5],
+  ['freight','麻绳货垛',1.73,1.68],
+  ['bench','修造工具案',2.04,1.68],
+  ['hay','马厩饲槽',2.16,1.46],
+  ['censer','香炉供案',1.79,1.6],
+  ['desk','文案笔砚',2.04,1.62],
+  ['hawser','缆绳与系桩',1.48,1.28],
+  ['arms','营中枪架',1.84,1.96],
+  ['lion','镇阶石狮',1.07,1.38],
+  ['incense','三足铜炉',1.38,1.43],
+  ['drum','朱漆战鼓',1.23,1.35],
+  ['apricot','庭前杏花',4.18,4.39],
+  ['cypress','庭柏树冠',3.83,3.86],
+  ['skiff','河岸木舟',1.68,4.88],
+  ['silk','彩帛布案',1.87,1.57],
+  ['money','铜钱衡案',1.62,1.5],
+  ['logs','修造木料',1.91,1.85],
+]) stamp('kit-bazaar-'+key,name,east,'陈设','prop',w,h,house);
+define('kit-bazaar-roof','红幌茶肆庑顶','建筑',east,ground('roof'),'独立屋顶 · 需要楼板',paint('kit-bazaar-roof',house));
+
 // New stamps are visual components. Existing tactical rules come from
 // the source map, never from the name or footprint of an illustration.
 for(const {id,name,type,size:[w,h]} of finish.art) {

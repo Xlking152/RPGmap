@@ -1,3 +1,4 @@
+import {pixelsPerMeter} from '../src/engine/view-metrics.js';
 import test from 'node:test';
 import { inViewport } from '../src/render/viewport.js';
 import assert from 'node:assert/strict';
@@ -75,11 +76,11 @@ function rendererFixture() {
     }),
     DomEvent: { stopPropagation() {}, preventDefault() {} },
   };
-  const createTokenRendererSystem = new Function('inViewport', 'worldToLatLng', 'formatMeters',
+  const createTokenRendererSystem = new Function('pixelsPerMeter','inViewport', 'worldToLatLng', 'formatMeters',
     'resolveStatusUiSnapshot', 'renderTokenStatusBadges', 'interpolateTokenPoint',
     'normalizeTokenPoint', 'sameTokenPoint', 'tokenMoveDuration', 'createTokenViewModel', 'resolveTokenHealthBadge', 'L', 'readConnectionState', 'escapeHtml',
     `${rendererSource}\nreturn createTokenRendererSystem;`)(
-    inViewport, (point, height) => ({ lat: height - point.y, lng: point.x }), String,
+    pixelsPerMeter,inViewport, (point, height) => ({ lat: height - point.y, lng: point.x }), String,
     () => ({ statuses: [], capabilities: {} }), () => '',
     interpolateTokenPoint, normalizeTokenPoint, sameTokenPoint, tokenMoveDuration,
     ({ token: value }) => ({ ...value, name: 'Actor', avatarDataUrl: null, color: '#336699',

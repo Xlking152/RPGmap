@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { movementKind, checkMovementBinding } from '../../src/movement/operation-id.js';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { readFile, stat, writeFile, rename, copyFile, readdir, rm, open } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
@@ -464,7 +465,11 @@ if (loadedWorld !== undefined) {
           const operationId = assertStatusOperationId(record?.operationId);
           const revision = Math.max(0, Number(record?.revision) || 0);
           const results = Array.isArray(record?.results) ? structuredClone(record.results) : [];
-          return [{ operationId, revision, results }];
+          return [{ operationId, revision, results,
+            ...(record.preservesJourney===true && {preservesJourney:true}),
+            ...(typeof record.shortMoveOwner==='string' && {shortMoveOwner:record.shortMoveOwner}),
+            ...(typeof record.movementKey==='string' && {movementKey:record.movementKey}),
+            ...(record.journey?.revision===revision && {journey:structuredClone(record.journey)}) }];
         } catch { return []; }
       })
       : [],
@@ -580,20 +585,21 @@ const completedStatusOperations = new Map();
 for (const record of world.recentStatusOperations || []) {
   completedStatusOperations.set(record.operationId, {
     revision: record.revision,
+    movementKey: record.movementKey,
     results: structuredClone(record.results),
   });
 }
-function rememberStatusOperation(operationId, revision, results) {
-  completedStatusOperations.set(operationId, { revision, results: structuredClone(results) });
+function rememberStatusOperation(operationId, revision, results, movementKey) {
+  completedStatusOperations.set(operationId, { revision, movementKey, results: structuredClone(results) });
   while (completedStatusOperations.size > STATUS_OPERATION_CACHE_LIMIT) {
     completedStatusOperations.delete(completedStatusOperations.keys().next().value);
   }
 }
 
-function recentStatusOperationsWith(operationId, revision, results) {
+function recentStatusOperationsWith(operationId, revision, results, movementKey, journey, preservesJourney=false, shortMoveOwner) {
   const records = (world.recentStatusOperations || [])
     .filter(record => record.operationId !== operationId);
-  records.push({ operationId, revision, results: structuredClone(results) });
+  records.push({ operationId, revision, ...(shortMoveOwner && {shortMoveOwner}), ...(preservesJourney && {preservesJourney:true}), ...(movementKey && {movementKey}), ...(journey && {journey}), results: structuredClone(results) });
   return records.slice(-STATUS_OPERATION_CACHE_LIMIT);
 }
 
@@ -844,6 +850,7 @@ function canRebaseOverBackgroundFog(baseRevision, operations, documentBatch) {
     && typeof first.payload.action?.id === 'string' && first.payload.action.id.trim();
   if (documentBatch !== true || !operations.length
     || (!fieldEdit && !meterStep && !formChange && !actionSave
+      && !operations.every(operation => operation.type === 'token.movePath')
       && !operations.every(operation => ['status.apply', 'status.remove'].includes(operation.type)))
     || !Number.isSafeInteger(baseRevision) || baseRevision < 0 || baseRevision >= world.revision
     || !resumeBaseState || baseRevision < resumeBaseRevision) return false;
@@ -1715,6 +1722,12 @@ function authorizeOperations(session, operations, scope) {
         operationDenied('reaction_forbidden', '只能回应当前场景内自己控制的角色');
       return value;
     }
+    if (value.type === 'scene.freeAction') {
+      if (operations.length !== 1 || payload.sceneId !== scope.sceneId || (payload.action !== 'withdraw' &&
+          (payload.action !== 'request' || !sessionControlsToken(session,payload.tokenId,scope))))
+        operationDenied('free_action_forbidden','只能为当前场景受控角色申请行动');
+      return value;
+    }
     if (value.type === 'scene.groupCheck') operationDenied('group_check_gm_only', '仅 GM 可发起团检');
     if (value.type === 'scene.weapon' && (payload.action !== 'resolve' || (payload.fullAttack !== true && !payload.followMode)))
       operationDenied('weapon_gm_only', '玩家只能从已学武器发起连击');
@@ -2056,7 +2069,7 @@ function multiplayerInfo() {
     joinCodeRequired: Boolean(PLAYER_JOIN_CODE),
     playerWriteEnabled: true,
     operationSchema: WORLD_OPERATION_SCHEMA_VERSION,
-    capabilities: { occlusion: 1 },
+    capabilities: { occlusion: 1, movementRevision: 1 },
     statusSchema: STATUS_SCHEMA_VERSION,
     accessSchema: ACCESS_SCHEMA_VERSION,
   };
@@ -2099,7 +2112,7 @@ function sendWelcome(socket, session, { includeWorld = true, pendingApproval = f
   session.audienceProjection = projectedState || null;
   sendSocket(socket, {
     type: 'welcome',
-    capabilities: { occlusion: 1 },
+    capabilities: { occlusion: 1, sizeProfileVersion: 2, movementRevision: 1 },
     contentToken: session.identityStatus === 'active' ? session.contentToken : null,
     operationSchema: WORLD_OPERATION_SCHEMA_VERSION,
     statusSchema: STATUS_SCHEMA_VERSION,
@@ -2748,6 +2761,11 @@ const createRoomMcp = (ruleset, compendiumStore) => createMcpHttpHandler({
       }
       const scope = resolveSceneContext(world.state.preferences?.worldV2, { role: 'gm', userId: 'mcp-agent' });
       assertSceneOrigin(world.worldId, scope, sceneOrigin);
+      const kind = movementKind(operations);
+      const binding = checkMovementBinding(kind, operationId, sceneOrigin?.expectedRevision);
+      if (binding) throw Object.assign(new Error(binding.message), { code: binding.code });
+      if (kind === 'journey') operationDenied('journey_conflict', 'MCP 不接受客户端分段行程');
+      if (kind && completedStatusOperations.has(operationId)) operationDenied('operation_id_conflict', '移动号已使用');
       if (sceneOrigin?.expectedRevision !== undefined && world.revision !== sceneOrigin.expectedRevision) {
         throw Object.assign(new Error('世界已更新，请重新预览。'), { code: 'stale_preview' });
       }
@@ -3579,6 +3597,7 @@ server.on('upgrade', (req, socket) => {
         return denyDice('world_uninitialized', 'World 尚未初始化，无法执行掷骰');
       }
       const completed = completedStatusOperations.get(operationId);
+      if (completed?.movementKey) return sendSocket(socket,{type:'error',code:'operation_id_conflict',operationId});
       if (completed) {
         const blindDuplicate = message.blind === true;
         return sendSocket(socket, {
@@ -3614,7 +3633,7 @@ server.on('upgrade', (req, socket) => {
         const target = parseOptionalNumber(message.target, -1_000_000, 1_000_000, '目标值');
         const rawThreshold = parseOptionalNumber(message.threshold, 2, 10, '成功阈值');
         const threshold = rawThreshold !== null ? Math.floor(rawThreshold) : null;
-        const explodeOnTen = message.explodeOnTen === true;
+        const explodeOnTen = message.explodeOnTen === undefined ? undefined : message.explodeOnTen === true;
         const extraSuccessOnTen = message.extraSuccessOnTen === true;
         label = typeof message.label === 'string'
           ? message.label.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80)
@@ -3775,6 +3794,7 @@ server.on('upgrade', (req, socket) => {
       if (message.ground!=null || message.groundGuard!=null || message.groundAvoidIds!=null)
         return denyCast('invalid_spell_ground','请通过地图施法入口核对落点。');
       const completed = completedStatusOperations.get(operationId);
+      if (completed?.movementKey) return sendSocket(socket,{type:'error',code:'operation_id_conflict',operationId});
       // The bounded transport cache can expire before a delayed retry. Only
       // return the original minimal acknowledgement to its current audience.
       const stored = world.state.preferences.worldV2?.resolutionBook?.find(r=>r.request?.operationId===operationId);
@@ -4201,6 +4221,7 @@ server.on('upgrade', (req, socket) => {
         return denyResolve('world_uninitialized', 'World 尚未初始化');
       }
       const completed = completedStatusOperations.get(operationId);
+      if (completed?.movementKey) return sendSocket(socket,{type:'error',code:'operation_id_conflict',operationId});
       if (completed) {
         const record = completed.results?.[0] || {};
         return sendSocket(socket, {
@@ -4336,6 +4357,7 @@ server.on('upgrade', (req, socket) => {
         return denyUndo('world_uninitialized', 'World 尚未初始化');
       }
       const completed = completedStatusOperations.get(operationId);
+      if (completed?.movementKey) return sendSocket(socket,{type:'error',code:'operation_id_conflict',operationId});
       if (completed) {
         const record = completed.results?.[0] || {};
         return sendSocket(socket, {
@@ -4473,6 +4495,7 @@ server.on('upgrade', (req, socket) => {
         return denyEdit('world_uninitialized', 'World 尚未初始化');
       }
       const completed = completedStatusOperations.get(operationId);
+      if (completed?.movementKey) return sendSocket(socket,{type:'error',code:'operation_id_conflict',operationId});
       if (completed) {
         const record = completed.results?.[0] || {};
         if (session.role !== 'gm' && (record.action !== 'actor.edit.request' || !sameSceneAudience(session, record.sceneId)
@@ -4664,6 +4687,7 @@ server.on('upgrade', (req, socket) => {
         return denyReview('world_uninitialized', 'World 尚未初始化');
       }
       const completed = completedStatusOperations.get(operationId);
+      if (completed?.movementKey) return sendSocket(socket,{type:'error',code:'operation_id_conflict',operationId});
       if (completed) {
         const record = completed.results?.[0] || {};
         return sendSocket(socket, {
@@ -4760,7 +4784,23 @@ server.on('upgrade', (req, socket) => {
         return sendWorldOperationDenied(socket, message, 'scene_trigger_gm_only', '仅 GM 可编辑场景触发器');
       }
 
+      const moving = movementKind(envelope.operations);
+      const binding = checkMovementBinding(moving, envelope.operationId, envelope.baseRevision);
+      if (binding) return sendWorldOperationDenied(socket, message, binding.code, binding.message);
+      const movementKey = moving && createHash('sha256').update(JSON.stringify([
+        WORLD_ID,session.role,session.role==='gm'?'gm':session.userId || session.id,envelope.operations
+      ], (_key,v) => v && typeof v==='object' && !Array.isArray(v)
+        ? Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])) : v)).digest('hex');
       const completed = completedStatusOperations.get(envelope.operationId);
+      if (completed && (movementKey || completed.movementKey)) {
+        if (completed.movementKey!==movementKey)
+          return sendWorldOperationDenied(socket,message,'operation_id_conflict','移动回执与当前请求不匹配');
+        try {
+          authorizeOperations(session,envelope.operations,resolveSceneContext(world.state.preferences.worldV2,session));
+        } catch {
+          return sendWorldOperationDenied(socket,message,'movement_permission_changed','当前已无权读取该移动回执');
+        }
+      }
       if (completed) {
         return sendSocket(socket, {
           type: message._documentBatch === true ? 'document.batch.ack' : 'world.operation.ack',
@@ -4781,22 +4821,79 @@ server.on('upgrade', (req, socket) => {
           return sendWorldOperationDenied(socket,message,'map_design_changed','地图设计已修正，请在新地图上重新选择目标。');
         }
       }
-      const safeMoveRebase = message._documentBatch === true
-        && envelope.operations.every(operation => operation.type === 'token.movePath');
       const safeFogRebase = canRebaseOverBackgroundFog(
         envelope.baseRevision, envelope.operations, message._documentBatch === true,
       );
-      if (envelope.baseRevision !== world.revision && !safeMoveRebase && !safeFogRebase) {
+      if (envelope.baseRevision !== world.revision && !safeFogRebase) {
         return sendWorldOperationDenied(socket, message, 'revision_conflict', 'World 已被其他操作更新，请先重新载入最新状态');
       }
 
       let applied;
       let committedOperations = [];
       let nextExploration;
+      let journey;
+      const subject=session.role==='gm'?'gm':session.userId;
+      // Skip only consecutive, explicitly harmless receipts. Never bridge a
+      // missing revision, a turn transition, permission edit or position write.
+      const original=envelope.operations[0];
+      const undoOnly = original.type === 'token.undoMove' && envelope.operations.length === 1;
+      const interveningMoves = [];
+      let priorJourney, cursor=world.revision;
+      for(let i=(world.recentStatusOperations?.length||0)-1;i>=0;i--){
+        const item=world.recentStatusOperations[i];
+        if(item.revision!==cursor)break;
+        if (item.preservesJourney) { cursor--; continue; }
+        // Only undo may cross a different principal's independent short move.
+        // Never use this exception to continue a plan. Missing metadata fails closed.
+        const result = item.results?.[0];
+        if (undoOnly && item.shortMoveOwner && item.shortMoveOwner !== subject &&
+            !item.journey && item.results.length === 1 && result?.action === 'token.movePath' &&
+            result.moveId && !result.triggered && result.sceneId && result.tokenIds?.length) {
+          interveningMoves.push(result);
+          cursor--;
+          continue;
+        }
+        const address = item.journey?.receipt?.address;
+        if (address && !interveningMoves.some(m => m.sceneId === address.sceneId &&
+            m.tokenIds.some(id => address.tokenIds.includes(id)))) priorJourney=item.journey;
+        break;
+      }
+      const preservesJourney=envelope.operations.every(o=>
+        ['scene.fog.explore','chat.append'].includes(o.type) ||
+        (o.type==='scene.settings.patch' && Object.keys(o.payload?.patch||{}).every(k=>k==='gridVisible')));
+      if(envelope.operations.some(o=>o.payload?.journey)){
+        const p=original.payload, plan=p.journey, next=plan?.points?.[plan?.seq];
+        const reject=()=>sendWorldOperationDenied(socket,message,'journey_conflict','长程计划已过期，请重新预览');
+        if(!subject || envelope.operations.length!==1 || original.type!=='token.movePath' ||
+            !plan || typeof plan.id!=='string'|| !/^[a-zA-Z0-9_-]{1,80}$/.test(plan.id) ||
+            !Number.isInteger(plan.seq)||plan.seq<0||!Array.isArray(plan.points)||plan.points.length>64||
+            !plan.points.every(q=>Number.isFinite(q?.x)&&Number.isFinite(q?.y))||!next||
+            p.waypoints?.length!==1 || p.waypoints[0].x!==next.x || p.waypoints[0].y!==next.y ||
+            p.verticalAction || world.state.preferences.combatSystem?.combat?.state==='active')return reject();
+        const signature=createHash('sha256').update(JSON.stringify([subject,p.sceneId,p.tokenId,
+          p.tokenIds,p.movementMode,plan.points.map(q=>[q.x,q.y])])).digest('hex');
+        const seen=world.recentStatusOperations?.some(r=>r.journey?.id===plan.id);
+        // The first revision is part of the immutable plan id. Replaying an
+        // evicted plan against a freshly read envelope revision must fail.
+        if(plan.seq===0 ? (seen || !plan.id.startsWith(String(world.revision)+'-')) : (!priorJourney?.receipt || priorJourney.id!==plan.id ||
+          priorJourney.revision!==cursor || priorJourney.session!==session.id ||
+          priorJourney.signature!==signature || priorJourney.seq+1!==plan.seq))return reject();
+        journey={id:plan.id,owner:subject,session:session.id,signature,seq:plan.seq,revision:world.revision+1};
+      }
       try {
         const now = new Date().toISOString();
         const scope = resolveSceneContext(world.state.preferences?.worldV2, session);
         const authorizedOperations = authorizeOperations(session, envelope.operations, scope);
+        // Ordinary short moves are undoable only in the original live session.
+        // A durable duplicate ACK never restores that permission.
+        let undoHistory = movementHistory;
+        if (undoOnly && subject && priorJourney?.owner === subject
+            && priorJourney.revision === cursor && priorJourney.receipt?.address?.moveId === original.payload.moveId
+            && priorJourney.receipt.address.sceneId === scope.sceneId) {
+          // A rejected or unpersisted undo must not alter live history.
+          undoHistory = createMovementHistory();
+          undoHistory.restoreReceipt(session, session.id, priorJourney.receipt);
+        }
         await contentStorage.validateReferences(authorizedOperations, session);
         const operations = authorizedOperations;
         if (operations.some(operation => ['scene.environment.reset', 'scene.clear'].includes(operation.type))) {
@@ -4820,7 +4917,9 @@ server.on('upgrade', (req, socket) => {
         });
         const mapPackage = visionMapForScene(scope.scene);
         applied = await applyWorldOperationsAsync(world.state, operations, {
+          verifiedJourney:Boolean(journey),journeyCosts:journey?.seq ? priorJourney.costs : null,
           operationId:envelope.operationId,
+          canConsent:(userId,id)=>sessionControlsToken({role:'player',userId,identityStatus:'active'},id,scope),
           now,
           seedSceneTriggers,
           isCanonicalData: assertCanonicalWorldState.isImmutableData,
@@ -4837,7 +4936,7 @@ server.on('upgrade', (req, socket) => {
             ? { authorizedReactor: operations[0].payload.tokenId } : {}),
           sessionId: session.id,
           source: { role: session.role, userId: session.userId },
-          movementHistory,
+          movementHistory: undoHistory,
           prepareOperation: explorationCapture.prepareOperation,
           onOperationApplied: explorationCapture.onOperationApplied,
           validateTokenMovePath: args => validateAuthoritativeTokenMovePath({ ...args, ruleset: serverRuleset,
@@ -4885,6 +4984,22 @@ server.on('upgrade', (req, socket) => {
         });
       }
 
+      if (journey && subject && applied.operations.length===1 && applied.results[0]?.moveId && !applied.results[0].triggered) {
+        const staged=createMovementHistory();
+        staged.commit(world.state,applied,session,session.id);
+        const receipt=staged.exportReceipt(session,session.id);
+        if(receipt && journey.seq){
+          for(const m of receipt.members){
+            const old=priorJourney.receipt.members.find(o=>o.id===m.id);
+            m.previous=old.previous;
+            m.stack=old.stack;
+            m.waypoints.push(...old.waypoints);
+            journey.costs??=Object.create(null);
+            journey.costs[m.id]=(priorJourney.costs?.[m.id]||0)+applied.results[0].motion.find(t=>t.tokenId===m.id).costMeters;
+          }
+        } else journey.costs=Object.fromEntries(applied.results[0].motion.map(m=>[m.tokenId,m.costMeters]));
+        journey.receipt=receipt;
+      }
       const nextRevision = world.revision + 1;
       const nextWorld = {
         schemaVersion: 1,
@@ -4896,7 +5011,9 @@ server.on('upgrade', (req, socket) => {
         recentStatusOperations: recentStatusOperationsWith(
           envelope.operationId,
           nextRevision,
-          applied.results,
+          applied.results, movementKey, journey, preservesJourney,
+          !journey && applied.operations.length === 1 && original.type === 'token.movePath'
+            && applied.results[0]?.moveId && !applied.results[0].triggered ? subject : undefined,
         ),
       };
       try { await persistWorldCommit(nextWorld, world.state, envelope.operationId); }
@@ -4910,6 +5027,7 @@ server.on('upgrade', (req, socket) => {
       const beforeState = world.state;
       world = nextWorld;
       movementHistory.commit(beforeState, applied, session, session.id);
+      if(journey?.receipt)movementHistory.restoreReceipt(session,session.id,journey.receipt);
       cancelInactivePortal();
       const actorCatalogChanged = envelope.operations.some(operation =>
         operation.type === 'actor.upsert' || operation.type === 'actor.delete');
@@ -4917,7 +5035,7 @@ server.on('upgrade', (req, socket) => {
         try { await pruneAccessForCurrentWorld(); }
         catch (error) { console.error('[RPGmap] failed to prune Actor access references:', error); }
       }
-      rememberStatusOperation(envelope.operationId, world.revision, applied.results);
+      rememberStatusOperation(envelope.operationId, world.revision, applied.results, movementKey);
       let acknowledged = false;
       const acknowledge = originProjection => {
         if (acknowledged) return;

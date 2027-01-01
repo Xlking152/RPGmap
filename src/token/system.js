@@ -88,6 +88,11 @@ export function createTokenRuntimeSystem() {
         schemaVersion: 2,
         getActiveSceneId() { return String(readWorld?.activeSceneId || ''); },
         getActor(actorId) { ensureReadModel(); return clone(actorsById.get(String(actorId)) || null); },
+        // Only copy scalar positions when a viewport moves. Never expose the read model.
+        mapPositions() {
+          ensureReadModel();
+          return readTokens.filter(t=>t.placement==='map'&&!t.hidden).map(({id,x,y})=>({id,x,y}));
+        },
         list() { ensureReadModel(); return clone(readTokens); },
         get(tokenId) { ensureReadModel(); return clone(tokensById.get(String(tokenId)) || null); },
         resolveActor(tokenId) {

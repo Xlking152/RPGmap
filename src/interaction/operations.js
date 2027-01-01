@@ -1,3 +1,4 @@
+import {unsupportedOpenings} from '../engine/opening-support.js';
 import {
   damageFeatureState,
   createFeatureReadContext,
@@ -63,6 +64,7 @@ export function createFeatureOperations({
     // reuse. Legacy/public ports may return mutable objects and are rederived.
     if (qualified && cachedRead?.state === state && cachedRead.revision === revision) return cachedRead.context;
     const context = createFeatureReadContext(state);
+    context.missing = unsupportedOpenings(mapPackage,context.derivedScene);
     cachedRead = qualified ? { state, revision, context } : null;
     return context;
   };
@@ -113,6 +115,7 @@ export function createFeatureOperations({
 
   const actionsForFeature = (featureId, context = {}) => {
     const prepared = context.readContext || readContext();
+    if(prepared.missing?.has(featureId))return [];
     return listFeatureInteractions({ mapPackage, state: prepared.state, derivedScene: prepared.derivedScene,
       featureId, tokenId: context.tokenId ?? null, resolveStatus });
   };
@@ -146,6 +149,7 @@ export function createFeatureOperations({
 
   const stateForFeature = (featureId, prepared = readContext()) => {
     const feature = featureById(mapPackage, featureId);
+    if (prepared.missing?.has(featureId)) return Object.freeze({destroyed:true,damaged:true,status:'destroyed'});
     return feature ? getFeatureRuntimeState(prepared.state, feature, prepared.derivedScene) : null;
   };
 

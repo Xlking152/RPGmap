@@ -42,7 +42,7 @@ export const isOpening = kind => kind === 'door' || kind === 'window';
 export const newId = kind => kind + '-' + globalThis.crypto.randomUUID();
 export const round = x => Math.round(x * 1e6) / 1e6;
 export const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-export const sizeOf = grid => [grid.cols * grid.meters, grid.rows * grid.meters].map(round);
+export const sizeOf = grid => grid.extentMeters ? [...grid.extentMeters] : [grid.cols * grid.meters, grid.rows * grid.meters].map(round);
 export const snap = (xy, step) => xy.map(n => round(step ? Math.round(n / step) * step : n));
 export function snapGrid(xy, step, grid, delta = false) {
   if (!step || !grid.angle && !grid.origin) return snap(xy,step);
@@ -181,6 +181,17 @@ function checkAssets(project) {
   }
   fields(finishes,['crater','ruin','surface'],'默认材质');
   for (const id of Object.values(finishes)) check(id);
+  const versions=project.materialVersions===undefined ? [] : project.materialVersions;
+  requireValue(Array.isArray(versions) && versions.length<=2048,'材质版本表无效。');
+  const seen=new Set();
+  for (const v of versions) {
+    fields(v,['key','sourceId','revision','imageId','normalId'],'材质版本');
+    requireValue(typeof v.key==='string' && /^(map|ground|wall|door|window|stair|light)\.[a-zA-Z]{1,32}\.(texture|underlay|alternate|leaf|ruin|surface|crater)$/.test(v.key)
+      && Number.isSafeInteger(v.revision) && v.revision>0 && !seen.has(v.key+'/'+v.sourceId),'材质键重复或版本无效。');
+    check(v.sourceId); check(v.imageId);
+    if (v.normalId!==undefined) check(v.normalId);
+    seen.add(v.key+'/'+v.sourceId);
+  }
   return { check, layers };
 }
 
@@ -318,7 +329,7 @@ function checkCatalog({blueprints=[],instances=[]},checkImage) {
 }
 
 export function validateProject(project) {
-  fields(project, ['format', 'schemaVersion', 'id', 'name', 'version', 'grid', 'objects','images','backgrounds','finishes','floors','links','theme','blueprints','instances','sourceDigest'], '工程');
+  fields(project, ['format', 'schemaVersion', 'id', 'name', 'version', 'grid', 'objects','images','backgrounds','finishes','floors','links','theme','blueprints','instances','sourceDigest','materialVersions','softEdges'], '工程');
   requireValue(project.sourceDigest===undefined || (typeof project.sourceDigest==='string' && /^[a-f0-9]{64}$/.test(project.sourceDigest)), '原图指纹无效。');
   requireValue(project.theme===undefined || ['classic-fantasy','neutral-nature','song-east'].includes(project.theme),'工程主题无效。');
   requireValue(project.format === 'rpgmap-project' && project.schemaVersion === 1, '请选择受支持的地图工程文件。');
@@ -331,7 +342,10 @@ export function validateProject(project) {
   const floors = checkStoreys(project);
   checkLinks(project.links,floors);
   if (project.blueprints!==undefined || project.instances!==undefined) checkCatalog(project,check);
-  fields(grid, ['cols', 'rows', 'meters','origin','angle'], '网格');
+  fields(grid, ['cols', 'rows', 'meters','origin','angle','extentMeters'], '网格');
+  requireValue(project.softEdges===undefined || typeof project.softEdges==='boolean','地表过渡开关无效。');
+  requireValue(grid.extentMeters===undefined || pair(grid.extentMeters) &&
+    grid.extentMeters.every(n=>n>=1 && n===Math.round(n*1000)/1000), '逻辑宽高须为 1 至 10000 米，最多三位小数。');
   requireValue((grid.origin === undefined || pair(grid.origin)) && (grid.angle === undefined || validNumber(grid.angle,-360,360)), '网格原点或角度无效。');
   requireValue([grid.cols, grid.rows].every(n => Number.isInteger(n) && validNumber(n, 4, 256))
     && validNumber(grid.meters, 0.5, 5) && Math.abs(grid.meters * 1000 - Math.round(grid.meters * 1000)) < 1e-8,

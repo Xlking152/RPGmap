@@ -227,6 +227,28 @@ export function createSelectionController(state, notify) {
         state.remove([id]);
         publish('delete');
       });
+      on('floor:change', () => {
+        cleanupMarquee();
+        const ids = state.snapshot().ids;
+        const kept = ids.filter(id => {
+          const token = api.tokens?.get?.(id);
+          return token && api.floors?.onActiveFloor?.(token) !== false;
+        });
+        if (kept.length !== ids.length) {
+          state.replace(kept, kept.includes(state.primaryId) ? state.primaryId : null);
+          publish('floor-change');
+        }
+      });
+      let wasConnected = Boolean(api.multiplayer?.getStatus?.().connected);
+      on('multiplayer:capabilities', () => {
+        const connected = Boolean(api.multiplayer?.getStatus?.().connected);
+        const lost = wasConnected && !connected;
+        wasConnected = connected;
+        if (lost) {
+          cleanupMarquee(); spaceHeld = false;
+          state.clear(); publish('disconnect');
+        }
+      });
       on('state:import', () => {
         const valid = new Set(tokens().map(token => String(token.id)));
         state.replace(state.snapshot().ids.filter(id => valid.has(id)), state.primaryId);

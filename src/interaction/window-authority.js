@@ -1,3 +1,6 @@
+import { adjacentLandings, bodyWidth, reachesOpening, vacant } from '../movement/passage.js';
+import { calibratedGrid } from '../engine/tactical-grid.js';
+import {unsupportedOpenings} from '../engine/opening-support.js';
 import { deriveSceneState } from '../engine/state.js';
 import { isPointInPolygon, listRoofAutoHideZones, primaryFloorId, resolveFloorRecord } from '../engine/floors.js';
 import { effectiveFeatureClimbable, effectiveFeatureShuttered, effectiveFeatureTransparent } from '../world/feature-states.js';
@@ -85,7 +88,6 @@ function traverse({
   const fail = (code, reason = code) => Object.freeze({ valid: false, code, reason });
   if (!scene || !feature || !mapPackage) return fail('window_target_invalid', '窗户目标无效');
   if (!isFeatureWindow(feature)) return fail('not_a_window', '目标地物不是窗户');
-  const isGm = !source?.role || ['gm', 'offline'].includes(String(source.role).toLowerCase());
   if (!token || token.placement !== 'map') return fail('window_actor_required', '需要地图上的有效棋子才能翻窗');
   const defaultFloor = primaryFloorId(mapPackage);
   if ((token.floorId || defaultFloor) !== (feature.floorId || defaultFloor)) {
@@ -95,6 +97,7 @@ function traverse({
   const fid = String(feature.id);
   const state = scene.featureStates?.[fid] || {};
   const derived = view?.derived ?? deriveSceneState(scene.sceneEvents || []);
+  if ((view?.missing??unsupportedOpenings(mapPackage,derived)).has(fid)) return fail('window_unsupported','窗洞已随墙体消失');
   const isDestroyed = view?.destroyed.has(fid) ?? (derived.destroyedObjectIds || []).map(String).includes(fid);
   const climbable = effectiveFeatureClimbable(state, feature, isDestroyed);
   const shuttered = effectiveFeatureShuttered(state, feature);
@@ -103,15 +106,20 @@ function traverse({
   const metersPerUnit = Math.max(1e-6, Number(mapPackage.metersPerUnit) || 1);
   nearest ??= nearestWindowFace(token, feature);
   const distanceMeters = windowDistance(token, nearest, metersPerUnit);
-  if (!isGm && (!Number.isFinite(distanceMeters) || distanceMeters > maxRangeMeters + 1e-6)) {
-    return fail('window_out_of_range', `距离窗户过远（${distanceMeters.toFixed(2)} m > ${maxRangeMeters} m）`);
+  if (!reachesOpening(token,nearest?.point,mapPackage) || distanceMeters > maxRangeMeters + 1e-6) {
+    return fail('window_out_of_range', `距离窗户过远，请先移到入口邻格（当前 ${distanceMeters.toFixed(2)} m）`);
   }
 
-  if (!isGm && !windowSight(scene, token, feature, mapPackage, derived, nearest, view)) {
+  if (!windowSight(scene, token, feature, mapPackage, derived, nearest, view)) {
     return fail('window_line_of_sight_blocked', '看不到窗户');
   }
   if (!climbable) return fail('window_not_climbable', '该窗户已被封死或装有铁栏，无法翻越');
   if (shuttered && !isDestroyed) return fail('window_shuttered', '请先打开窗板');
+
+  const frame = openingFrame(polygonForWindow(feature), feature.interaction?.widthEdgeFirst);
+  if (!frame) return fail('window_geometry_invalid', '窗户几何无效');
+  const diameter=bodyWidth(token);
+  if (frame.width*metersPerUnit + 1e-6 < diameter) return fail('window_too_narrow','窗户净宽不足。');
 
   // Bound cross-scene or explicit portal window
   const portalRef = feature.portal || feature.interaction?.portal || null;
@@ -131,40 +139,35 @@ function traverse({
     });
   }
 
-  const polygon = polygonForWindow(feature);
-  const frame = openingFrame(polygon, feature.interaction?.widthEdgeFirst);
-  if (!frame) return fail('window_geometry_invalid', '窗户几何无效');
   const { cx, cy, dx, dy, depth } = frame;
-  const tokenRadiusUnits = Math.max(0.5, Number(token.diameterMeters || 1) / 2) / metersPerUnit;
-  const offsetUnits = Math.max(0.95 / metersPerUnit, depth / 2 + tokenRadiusUnits + 0.35 / metersPerUnit);
-  const sideA = { x: cx + dy * offsetUnits, y: cy - dx * offsetUnits };
-  const sideB = { x: cx - dy * offsetUnits, y: cy + dx * offsetUnits };
-  const distA = Math.hypot(Number(token.x) - sideA.x, Number(token.y) - sideA.y);
-  const distB = Math.hypot(Number(token.x) - sideB.x, Number(token.y) - sideB.y);
-  const dest = distA >= distB ? sideA : sideB;
-
-  const mapW = Number(mapPackage.width) || Infinity;
-  const mapH = Number(mapPackage.height) || Infinity;
-  const targetX = Number(Math.max(0.25, Math.min(mapW - 0.25, dest.x)).toFixed(3));
-  const targetY = Number(Math.max(0.25, Math.min(mapH - 0.25, dest.y)).toFixed(3));
+  const side = (token.x-cx)*dy-(token.y-cy)*dx > 0 ? -1 : 1;
+  const normal = {x:side*dy,y:-side*dx};
+  const clearance = Math.max(0,(frame.width-diameter/metersPerUnit)/2);
+  const tangent = Math.max(-clearance,Math.min(clearance,(token.x-cx)*dx+(token.y-cy)*dy));
+  const face = {x:cx+normal.x*depth/2+tangent*dx, y:cy+normal.y*depth/2+tangent*dy};
+  const entry = {x:face.x-normal.x*depth,y:face.y-normal.y*depth};
+  if (!reachesOpening(token,entry,mapPackage)) return fail('window_out_of_range','距离窗户过远，请靠近窗洞。');
+  if (!windowSight(scene,token,feature,mapPackage,derived,{point:entry},view))
+    return fail('window_line_of_sight_blocked','窗前有障碍物。');
+  const offset = Math.max(.95/metersPerUnit-depth/2, (diameter/2+.35)/metersPerUnit);
+  const dest = {x:face.x+normal.x*offset,y:face.y+normal.y*offset};
+  const floorId = token.floorId || feature.floorId || defaultFloor;
+  if (mapPackage.gridSnap==='cell' && !calibratedGrid(mapPackage))
+    return fail('movement_grid_invalid', '地图格距无效，请先检查标定。');
+  // Cross the opening on its own axis. Sweep any lateral correction only
+  // after clearing the jamb, including for a rotated unaligned window.
+  const bounded = Number.isFinite(mapPackage.width) && Number.isFinite(mapPackage.height);
+  const stand = view?.canStand ?? (bounded && standingCheck(mapPackage,scene,derived,floorId,diameter));
+  if (view) view.canStand = stand;
+  const landing = (!stand || stand(dest)) && adjacentLandings(mapPackage,token,face,dest,normal)
+    .find(p => vacant(scene,mapPackage,token,p,floorId) && (!stand || stand(p,{landingFrom:dest})));
+  if (!landing) return fail('window_landing_blocked','窗户另一侧没有安全落点。');
+  const {x:targetX,y:targetY} = landing;
 
   const zones = listRoofAutoHideZones(mapPackage);
   const targetInside = zones.some(z => isPointInPolygon(targetX, targetY, z.polygon));
   const originInside = zones.some(z => isPointInPolygon(Number(token.x), Number(token.y), z.polygon));
   const direction = targetInside && !originInside ? 'enter' : (!targetInside && originInside ? 'exit' : 'traverse');
-
-  const floorId = typeof token.floorId === 'string' && token.floorId.trim()
-    ? token.floorId.trim()
-    : (typeof feature.floorId === 'string' && feature.floorId.trim() ? feature.floorId.trim() : primaryFloorId(mapPackage));
-
-  if (feature.interaction?.widthEdgeFirst && frame.width*metersPerUnit + 1e-6 < Number(token.diameterMeters || 1))
-    return fail('window_too_narrow','窗户净宽不足。');
-  if (Number.isFinite(mapPackage.width) && Number.isFinite(mapPackage.height)) {
-    // A render pass belongs to one observer and one floor. A host action has no view.
-    const canStand = view?.canStand ?? standingCheck(mapPackage,scene,derived,floorId,Number(token.diameterMeters || 1));
-    if (view) view.canStand = canStand;
-    if (!canStand({x:targetX,y:targetY})) return fail('window_landing_blocked','窗户另一侧没有安全落点。');
-  }
 
   return Object.freeze({
     valid: true,
@@ -204,7 +207,8 @@ export function listSceneWindows(scene, mapPackage) {
   const derived = deriveSceneState(scene?.sceneEvents || []);
   const destroyedSet = new Set((derived.destroyedObjectIds || []).map(String));
   const features = Array.isArray(mapPackage?.features) ? mapPackage.features : [];
-  return features.filter(isFeatureWindow).map(feature => describeWindow(scene, mapPackage, feature, destroyedSet));
+  const missing = unsupportedOpenings(mapPackage,derived);
+  return features.filter(f=>isFeatureWindow(f) && !missing.has(f.id)).map(feature => describeWindow(scene, mapPackage, feature, destroyedSet));
 }
 
 // Skip distant windows before reading their state. A GM without an observer
@@ -216,6 +220,7 @@ export function windowControl(view, feature) {
   const nearby = token && (token.floorId || primaryFloorId(mapPackage)) === (feature.floorId || primaryFloorId(mapPackage))
     && dist <= WINDOW_TRAVERSE_MAX_RANGE_METERS + 1e-6;
   if (dist > view.range || (!nearby && source.role === 'player')) return;
+  if ((view.missing??unsupportedOpenings(mapPackage,view.derived)).has(feature.id)) return;
   const win = describeWindow(scene, mapPackage, feature, view.destroyed);
   if (!win.center || (!nearby && win.destroyed)) return;
   const resolved = nearby && traverse({ scene, token, feature, mapPackage, source }, view, nearest);

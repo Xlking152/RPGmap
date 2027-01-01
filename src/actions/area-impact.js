@@ -37,7 +37,8 @@ export function previewActionArea({ scene, map, action, area, casterToken, floor
     const elevation = casterToken?.elevationMeters ?? resolveFloorZRange(map, floorId)?.[0] ?? 0;
     const reach = (area.radius || area.range || area.width / 2) * (map.metersPerUnit || 1);
     if (action.effects?.damage?.length && reach > 0) area.zRange = [elevation - reach, elevation + reach];
-    else area.damageFloorMode = 'local';
+    // A host-defined pit is a structural cut, even without a damage roll.
+    else if (!(terrainEnabled && action.environmentDestruction?.pitDepthMeters > 0)) area.damageFloorMode = 'local';
   }
   const origins = [];
   const indices = (impacts || [{ position: area.origin }]).map(({ position: { x, y } }) => {

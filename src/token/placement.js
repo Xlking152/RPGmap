@@ -64,7 +64,7 @@ export async function createActorTokenAtPoint(api, actorId, point, options = {})
   const targetActorId = String(actorId || '').trim();
   if (!targetActorId) throw new Error('Actor Token placement requires actorId');
 
-  const diameterMeters = options.diameterMeters ?? 1;
+  const diameterMeters = options.diameterMeters ?? 1.5;
   const floorId = options.floorId ?? api.floors?.getActiveFloorId?.();
   let elevationMeters = options.elevationMeters;
   if (floorId && api.mapPackage?.floors?.length) {
@@ -86,7 +86,7 @@ export async function createActorTokenAtPoint(api, actorId, point, options = {})
     y: placement.point.y,
     actorLink: options.actorLink !== false,
     actorDelta: options.actorDelta ?? null,
-    diameterMeters: options.diameterMeters ?? 1,
+    diameterMeters: options.diameterMeters ?? 1.5,
     rotation: options.rotation ?? 0,
     elevationMeters: elevationMeters ?? 0,
     ...(floorId ? {floorId} : {}),

@@ -252,7 +252,9 @@ function normalizeCheck(raw) {
     partialMultiplier,
     diceMode: cleanText(source.diceMode, '', 24) || null,
     target,
-    threshold: Number.isFinite(Number(source.threshold)) ? Math.max(2, Math.min(10, Math.floor(Number(source.threshold)))) : null,
+    threshold: source.threshold!=null && source.threshold!=='' && Number.isFinite(Number(source.threshold)) ? Math.max(2, Math.min(10, Math.floor(Number(source.threshold)))) : null,
+    ...(typeof source.explodeOnTen==='boolean'&&{explodeOnTen:source.explodeOnTen}),
+    ...(typeof source.extraSuccessOnTen==='boolean'&&{extraSuccessOnTen:source.extraSuccessOnTen}),
     expression: normalizeFormula(source.expression ?? ''),
   };
 }
@@ -443,7 +445,8 @@ export function normalizeActionDefinition(raw = {}) {
     ...(iconTone ? { iconTone } : {}),
     ...(ammo ? { ammo } : {}),
     ...(environmentDestruction && Object.keys(environmentDestruction).length ? { environmentDestruction } : {}),
-    rangeMeters: nonNegative(source.rangeMeters, 0),
+    rangeMeters: nonNegative(source.rangeMeters,
+      category==='attack' && source.check?.attackType==='melee' ? 1.5 : 0),
     cost: normalizeCost(source.cost),
     targeting: normalizeTargeting(source.targeting),
     check: normalizeCheck(source.check),

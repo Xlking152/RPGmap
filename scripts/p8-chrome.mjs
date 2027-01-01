@@ -75,13 +75,16 @@ function temporaryHost(resources, root, seedBundled) {
   return { start, stop, activate, api, gm, manager, get origin(){return origin;} };
 }
 
-export async function openChrome(profile, {headless, width, height}) {
+export async function openChrome(profile, {headless, width, height, paired=false, activate=true}) {
   // Use a specific display on a multi-monitor desk without changing any
   // system settings. The measured page size is fixed independently below.
   const position=headless?'0,0':process.env.RPGMAP_P8_WINDOW_POSITION||'0,0';
   if(!/^-?\d{1,6},-?\d{1,6}$/.test(position))throw Error('Expected x,y for RPGMAP_P8_WINDOW_POSITION');
   const chrome = spawn(chromePath(), [
-    ...(headless ? ['--headless=new'] : []), '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+    ...(headless ? ['--headless=new'] : paired ? [
+      '--disable-background-timer-throttling','--disable-renderer-backgrounding',
+      '--disable-backgrounding-occluded-windows','--disable-features=CalculateNativeWinOcclusion',
+    ] : []), '--no-first-run', '--no-default-browser-check', '--disable-extensions',
     '--disable-background-networking','--force-device-scale-factor=1',
     '--user-data-dir='+profile, '--remote-debugging-port=0','--window-position='+position,
     '--window-size='+(width+16)+','+(height+125),headless?'about:blank':'--app=about:blank'
@@ -151,7 +154,7 @@ export async function openChrome(profile, {headless, width, height}) {
     };
     await Promise.all(['Page.enable','Runtime.enable','Network.enable'].map(m=>send(m)));
     await size(width,height);
-    if (!headless) await send('Page.bringToFront');
+    if (!headless && activate) await send('Page.bringToFront');
     return {send,evaluate,invoke,on,size,screen,mouse,click,hit,view,issues,
       button:label=>hit(label,true),version:(await send('Browser.getVersion')).product,
       async close(){
@@ -162,7 +165,7 @@ export async function openChrome(profile, {headless, width, height}) {
 }
 
 export async function withLocalGM({resources,mapFile,sampleData,seedBundled=false,mode='visible',width=1920,height=1080,headless=false,
-  ruleset={id:'pf1e',version:'1.0.0'}},test) {
+  paired=false,ruleset={id:'pf1e',version:'1.0.0'}},test) {
   if (sampleData && mapFile) throw Error('Use a saved fixture or import a map, not both');
   const play=!!(mapFile||sampleData);
   const tmp=await realpath(tmpdir());
@@ -186,7 +189,7 @@ export async function withLocalGM({resources,mapFile,sampleData,seedBundled=fals
     await host.start();
     const startupMs=performance.now()-started;
     const map=mapFile?await host.activate(mapFile,ruleset):null;
-    browser=await openChrome(path.join(root,'chrome'),{headless,width,height});
+    browser=await openChrome(path.join(root,'chrome'),{headless,width,height,paired});
     const { send, invoke, evaluate }=browser;
     const downloads=path.join(root,'downloads');
     await mkdir(downloads);

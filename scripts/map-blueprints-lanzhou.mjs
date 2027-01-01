@@ -120,19 +120,20 @@ function checked(project,request){
   return blueprintRequest(project,{...request,confirm:preview.token});
 }
 
-export async function lanzhouExample({houses=2}={}){
-  requireValue([2,4,20].includes(houses),'东院样例支持 2、4 或 20 户。');
+export async function lanzhouExample({houses=2,courtyard=false}={}){
+  requireValue([2,4,20,100].includes(houses),'东院样例支持 2、4、20 或 100 户。');
   const data=await originals();
   const {market,hall,main,west,south,portal,hallDoor,records,lot,original}=data;
   const units=Math.min(4,houses),gate=byId(market.spawnPoints,'sp-market-gate');
-  const placements=envelope(data);
+  // Keep the 100-house stress fixture within the editor budget.
+  const placements=envelope(data).filter(o=>houses!==100 || !['mat','wardrobe','altar'].includes(o.id));
   for(let j=0;j<units/2;j++)for(const side of ['west','east'])
     placements.push(lamp(market,'street-lantern-'+side,'street-lamp-'+side+'-'+j,'街边宫灯',j*36));
   placements.push({preset:'spawn',id:gate.id,at:point(gate),label:gate.name,radius:gate.radiusMeters},
     {preset:'spawn',id:hallDoor.id,at:[27,13.3],label:'东院门内',radius:hallDoor.radiusMeters});
   const base=await buildPrefabProject({id:'editor-lanzhou-east'+(houses===2?'':'-'+houses),
     name:houses===2?'兰州坊市 · 东院与邻宅':'兰州坊市 · '+houses+' 户青石街',theme:'song-east',
-    version:'1.0.0',grid:{cols:houses*12,rows:18,meters:market.gridSizeMeters,origin:[.75,.55]},placements});
+    version:'1.0.0',grid:{cols:Math.min(houses,20)*12,rows:houses===100?90:18,meters:market.gridSizeMeters,origin:[.75,.55]},placements});
   const requests=[
     {action:'sample',blueprintId:houseId,name:'兰州东院',tags:['宋代','民宅','南门'],boundary:'expand',
       points:rect(21,5,12,10),anchor:[21,5],entrance:midpoint(main),linkOriginal:true,
@@ -150,10 +151,24 @@ export async function lanzhouExample({houses=2}={}){
         connectors:[0,72].map(x=>({kind:'road',at:[x,18.3],width:5.2}))},
     ];
     if(houses>4)repeat.push({action:'place',blueprintId:streetId,version:1,anchor:[72,0],
-      count:houses/4-1,step:[72,0],batchId:'market-row'});
+      count:Math.min(houses,20)/4-1,step:[72,0],batchId:'market-row'});
+    if(houses===100)for(let row=1;row<5;row++)repeat.push({
+      action:'place',blueprintId:streetId,version:1,anchor:[0,row*27],
+      count:5,step:[72,0],batchId:'market-row-'+row});
     const expanded=checked(project,{action:'batch',requests:repeat});
     project=expanded.project;
     seams=expanded.preview.seams;
+  }
+  if(courtyard){
+    // Instance-only additions after sampling. Never propagate this side entry
+    // to ordinary houses or the four-house street master.
+    const gate=byId(project.objects,'gate');
+    const partition=byId(project.objects,'partition');
+    project={...project,id:project.id+'-court',name:project.name+' · 东院双门',
+      objects:[...project.objects,
+        {...gate,id:'east-side',label:'东院巷门',wallId:'east',offset:4.3,width:2.1},
+        {...partition,id:'alcove',label:'东厢短墙',start:[28.45,9.3],end:[32.1,9.3]},
+        {...gate,id:'alcove-gate',label:'东厢房门',wallId:'alcove',offset:1.55,width:1.75}]};
   }
   const instances=project.instances.filter(i=>i.blueprintId===houseId);
   requireValue(instances.length===houses,'东院蓝图实例数不符。');
@@ -175,6 +190,8 @@ export async function lanzhouExample({houses=2}={}){
       '西茶肆在演练副本中换成同源邻宅。纵巷净宽 5.6 米，南侧加 1 米院地以容纳完整网格。出生点独立于建筑蓝图。',
     ],
   };
+  if(houses===100) report.differences.push('五排各二十户，普通堂屋省略草席、书柜、供桌。');
+  if(courtyard) report.differences.push('仅东院增设巷门、东厢短墙和独立房门，两个外门通向同一堂屋。');
   return {project,report};
 }
 
@@ -206,8 +223,8 @@ export async function exportLanzhouExample(out,options){
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const str={type:'string'};
-  const {values:{out,houses='2'}}=parseArgs({options:{out:str,houses:str}});
-  const result=await exportLanzhouExample(out,{houses:Number(houses)});
+  const {values:{out,houses='2',courtyard}}=parseArgs({options:{out:str,houses:str,courtyard:{type:"boolean"}}});
+  const result=await exportLanzhouExample(out,{houses:Number(houses),courtyard});
   const {file,households,streetSegments,fingerprint,inspection}=result;
   console.log(JSON.stringify({file,households,streetSegments,fingerprint,inspection},null,2));
 }

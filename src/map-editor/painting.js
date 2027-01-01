@@ -1,3 +1,5 @@
+import { transition } from './material-versions.js';
+import { contours } from './regions.js';
 import { imageMatrix, frameCorners } from './calibration.js';
 import { terrainTypes, wallTypes, outline } from './project.js';
 import { textureLayout, textureMode } from './layout.js';
@@ -116,6 +118,18 @@ export function projectPainting(project, resources, bindings) {
           const item = bindings.get(id);
           if (!item) return null;
           let art = artwork(item,polygon);
+          const edges=transition(item,project);
+          if (edges.length) {
+            const color=terrainTypes[item.terrain].fill;
+            art ??= '<polygon points="'+polygon.join(' ')+'" fill="'+color+'"/>';
+            // Outline the original contours once. Triangulation cuts must never become banks.
+            if (id===item.id) {
+              const stroke=item.texture && textureMode(item)==='tile' ? tile(item.texture,item) : color;
+              const path=contours(item).flat().map(r=>'M'+r.join('L')+'Z').join('');
+              art='<g fill="none" stroke="'+stroke+'" stroke-linejoin="round" pointer-events="none">'+
+                edges.map(([width,opacity])=>'<path d="'+path+'" stroke-width="'+width+'" opacity="'+opacity+'"/>').join('')+'</g>'+art;
+            }
+          }
           for (const stair of down.get(id) || []) {
             const drawing = artwork(stair,outline(stair,null,project.grid),true);
             art += '<g data-landing-for="'+stair.id+'" pointer-events="none">'+drawing+'</g>';

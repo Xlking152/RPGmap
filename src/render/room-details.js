@@ -130,13 +130,21 @@ export function prepareRoomDetails(svg,map,view,allowRoomWarm,nodes) {
       img.decode().then(()=>job.ready=true,()=>job.failed=true);
     }
   }
-  function refresh() {
+  let release;
+  function refresh(event) {
     if (!active) return;
     let bounds;
     if (view?.getBounds) {
       if (view.getZoom && !Number.isFinite(view.getZoom())) return;
       const b=view.getBounds();
       bounds={minX:b.getWest(),maxX:b.getEast(),minY:map.height-b.getNorth(),maxY:map.height-b.getSouth()};
+      if (bounds.maxX<=0 || bounds.maxY<=0 || bounds.minX>=map.width || bounds.minY>=map.height) {
+        win?.clearTimeout?.(release);
+        for (const row of onScreen) park(row);
+        mode=policy();
+        releaseExcept();
+        return;
+      }
     }
     const visible=row=>!bounds || boundsOverlap(row.bounds,bounds);
     // Acquire new references before releasing old ones. A shared pattern
@@ -150,7 +158,15 @@ export function prepareRoomDetails(svg,map,view,allowRoomWarm,nodes) {
       row.node.append(row.saved);
       row.node.setAttribute('data-detail','mounted');
     }
-    for (const row of onScreen) if (!eligible.has(row) || !visible(row)) park(row);
+    // During continuous pan retain only recently seen, still authorised
+    // details just outside the view. Never delay a floor or access change.
+    let gap=0;
+    win?.clearTimeout?.(release);
+    if (event?.type==='move' && bounds && win?.setTimeout) {
+      gap=Math.min((bounds.maxX-bounds.minX)/4,512/2**view.getZoom());
+      release=win.setTimeout(refresh,150);
+    }
+    for (const row of onScreen) if (!eligible.has(row) || (bounds && !boundsOverlap(row.bounds,bounds,gap))) park(row);
     schedule(bounds);
   }
   function update({activeFloorId,hiddenZoneIds,peekPolygons,roofMode,revealed,breaches=[]}) {
@@ -181,6 +197,7 @@ export function prepareRoomDetails(svg,map,view,allowRoomWarm,nodes) {
     refresh();
   }
   function reset() {
+    win?.clearTimeout?.(release);
     active=undefined;
     eligible.clear();
     apertures=new Map();
@@ -192,7 +209,7 @@ export function prepareRoomDetails(svg,map,view,allowRoomWarm,nodes) {
   return {
     update,reset,
     access(){ if (mode!==policy()) refresh(); },
-    dispose(){ view?.off?.('move resize',refresh); },
+    dispose(){ win?.clearTimeout?.(release); view?.off?.('move resize',refresh); },
     target(id){ const row=entries.get(id); return row && !onScreen.has(row) ? row.saved : null; },
     diagnostics(){
       const activeUrls=[...new Set(images.filter(a=>a.count).map(a=>a.href))];

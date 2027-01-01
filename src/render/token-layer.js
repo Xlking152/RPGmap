@@ -1,3 +1,4 @@
+import {pixelsPerMeter,viewMetrics} from '../engine/view-metrics.js';
 import { escapeHtml } from '../ui/html.js';
 import { readConnectionState } from "../multiplayer/connection-state.js";
 import L from 'leaflet';
@@ -33,6 +34,8 @@ function installStyles(documentNode) {
   style.textContent = `
     .rpg-token-v2 { background:transparent !important; border:0 !important; overflow:visible !important; }
     .rpg-token-v2 .rpg-token-v2-core { position:relative; border:2px solid white; overflow:visible; box-shadow:0 0 0 1px #243c3e,0 2px 5px #17292980; transition:box-shadow 140ms; }
+    .rpg-token-v2-core::after { content:''; position:absolute; inset:0; min-width:44px; min-height:44px; margin:auto; }
+    @media(pointer:coarse){.rpg-token-v2-core::after { min-width:48px;min-height:48px; }}
     .rpg-token-v2 .rpg-token-v2-core.selected { box-shadow:0 0 0 3px #007768,0 0 0 4px white,0 0 0 5px #0e453a,0 3px 8px #0007; }
     .rpg-token-v2 .rpg-token-v2-core.selected.secondary { box-shadow:0 0 0 2px #4e8f96,0 0 0 3px white,0 2px 5px #0007; }
     .rpg-token-v2-core.rpgmap-combat-current-token::before { content:""; position:absolute; z-index:1; inset:-6px; border:3px solid #ffd484; box-shadow:0 0 0 1px #7f551f,0 2px 6px #35211188; border-radius:inherit; pointer-events:none; }
@@ -80,19 +83,23 @@ function installStyles(documentNode) {
   documentNode.head.append(style);
 }
 
-function pixelsPerMeter(api) {
-  const origin = api.map.latLngToContainerPoint(worldToLatLng({ x: 0, y: 0 }, api.mapPackage.height));
-  const unit = api.map.latLngToContainerPoint(worldToLatLng({ x: 1, y: 0 }, api.mapPackage.height));
-  const value = Math.hypot(unit.x - origin.x, unit.y - origin.y);
-  return Number.isFinite(value) && value > 0 ? value : 1;
-}
+
 
 function renderSize(api, model) {
-  return Math.max(model.selected ? 44 : 36, Math.min(144, model.diameterMeters * pixelsPerMeter(api)));
+  return Math.max(model.selected ? 44 : 36, model.diameterMeters * pixelsPerMeter(api));
 }
 
 export function tokenIcon(api, model, currentTurn = false) {
   const size = renderSize(api, model);
+  const map=api.mapPackage;
+  const grid=map?.gridMode==='tactical' ? Number(map.gridSizeMeters) : 0;
+  const side=grid>0 && Number.isFinite(grid) ? grid*pixelsPerMeter(api) : 0;
+  const cells=side>=36 ? Math.ceil(model.diameterMeters/grid) : 0;
+  const edge=cells*side;
+  const angle=Number.isFinite(map?.gridRotationDeg)?map.gridRotationDeg:0;
+  const footprint=edge>0 && map.gridSnap==='cell'
+    ? `<span aria-hidden="true" class="token-grid-footprint" style="position:absolute;left:50%;top:50%;width:${edge}px;height:${edge}px;transform:translate(-50%,-50%) rotate(${angle}deg);pointer-events:none;box-sizing:border-box;border:1px dashed #4eabbb"></span>`
+    : '';
   const portrait = model.avatarDataUrl
     ? `<img ${contentImageAttributes(model.avatarDataUrl, escapeHtml)} alt="" draggable="false">`
     : `<span>${escapeHtml((Array.from(model.name)[0] || '?').toUpperCase())}</span>`;
@@ -110,7 +117,7 @@ export function tokenIcon(api, model, currentTurn = false) {
   const floorBadgeHtml = model.floorBadge ? `<span class="rpg-token-v2-floor-badge">${escapeHtml(model.floorBadge)}</span>` : '';
   return L.divIcon({
     className: 'rpg-token-v2',
-    html: `<div class="rpg-token-v2-core${selectionClass}${currentTurn ? ' rpgmap-combat-current-token' : ''}" data-token-id="${escapeHtml(model.id)}" data-audience-visibility="${escapeHtml(model.audienceVisibility || '')}" data-gm-private="${gmPrivate}" data-health-state="${escapeHtml(hb?.state || '')}" data-floor-dimmed="${model.floorDimmed ? 'true' : 'false'}" style="--token-color:${model.color};--token-size:${size}px">${flags ? `<span class="rpg-token-v2-flags">${flags}</span>` : ''}${floorBadgeHtml}<div class="rpg-token-v2-portrait" style="transform:rotate(${model.rotation}deg)">${portrait}</div>${deadOverlay}${healthBadgeHtml}</div>`,
+    html: `${footprint}<div class="rpg-token-v2-core${selectionClass}${currentTurn ? ' rpgmap-combat-current-token' : ''}" data-token-id="${escapeHtml(model.id)}" data-audience-visibility="${escapeHtml(model.audienceVisibility || '')}" data-gm-private="${gmPrivate}" data-health-state="${escapeHtml(hb?.state || '')}" data-floor-dimmed="${model.floorDimmed ? 'true' : 'false'}" style="--token-color:${model.color};--token-size:${size}px">${flags ? `<span class="rpg-token-v2-flags">${flags}</span>` : ''}${floorBadgeHtml}<div class="rpg-token-v2-portrait" style="transform:rotate(${model.rotation}deg)">${portrait}</div>${deadOverlay}${healthBadgeHtml}</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -223,6 +230,22 @@ export function createTokenRendererSystem() {
         picker = null;
       }
 
+      function focus(id){
+        const t=api.tokens.get(id), model=models.get(id);
+        if(!t||!model||!tokenStackOptions([id],models,k=>api.tokens.get(k)).length)return;
+        const {x,y}=api.map.getSize();
+        const z=viewMetrics(api.mapPackage,api.map.getZoom(),x,y,model.diameterMeters).fit;
+        api.map.setView(worldToLatLng(t,api.mapPackage.height),z,{animate:false});
+      }
+      function zoomToken(e){
+        if(!['pan','inspect'].includes(api.getTool?.())||pixelsPerMeter(api)*1.5>=36)return;
+        const id=iconId(e);
+        if(!id)return;
+        e.preventDefault();e.stopImmediatePropagation();
+        if(!stackFor(id))focus(id);
+      }
+      container.addEventListener?.('dblclick',zoomToken,true);
+      off.push(()=>container.removeEventListener?.('dblclick',zoomToken,true));
       function select(id) {
         const token = api.tokens.get(id);
         if (!token || token.placement !== 'map' || token.hidden || token.audienceVisibility === 'vague'
@@ -278,6 +301,13 @@ export function createTokenRendererSystem() {
             if (current !== picker) return;
             closePicker();
             choose(key);
+            if(!attack && pixelsPerMeter(api)*1.5<36)focus(key);
+          };
+          button.onkeydown = event => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) button.click();
           };
           picker.append(button);
         });
@@ -352,6 +382,9 @@ export function createTokenRendererSystem() {
       });
       listen(container, 'click', openPicker);
       listen(container, 'keydown', e => {
+        if (e.key==='Enter' && iconId(e) && !stackFor(iconId(e)) && ['pan','inspect'].includes(api.getTool?.())){
+          e.preventDefault();e.stopImmediatePropagation();focus(iconId(e));return;
+        }
         if (e.key === 'Enter' || e.key === ' ') { press = null; openPicker(e); }
       });
       for (const name of ['tool:change','multiplayer:status','multiplayer:capabilities','vision:source-change',
@@ -755,7 +788,7 @@ export function createTokenRendererSystem() {
         off.push(api.on(eventName, renderEventTokens));
       }
       for (const eventName of ['state:import', 'scene:activate', 'floor:change']) off.push(api.on(eventName, () => {
-        if (picker?.dataset.attackPicker !== undefined) closePicker();
+        press = null; closePicker();
         for (const id of [...animations.keys()]) cancelMotion(id);
         preparedRoutes.clear();
         visualPoints.clear();
@@ -772,8 +805,8 @@ export function createTokenRendererSystem() {
       windowNode.addEventListener?.('rpg:combat-hud-layout', onCombatHudLayout);
       function syncViewport(){
         if(destroyed)return;
-        for(const token of api.tokens.list()){
-          if(token.placement!=='map'||token.hidden)continue;
+        const positions=api.tokens.mapPositions?.() ?? api.tokens.list().filter(t=>t.placement==='map'&&!t.hidden);
+        for(const token of positions){
           const id=String(token.id);
           if(inViewport(api,token,72)!==views.has(id))renderToken(id,{summary:false});
         }
@@ -825,6 +858,8 @@ export function createTokenRendererSystem() {
         getVisibleTokenIds() { return [...views.keys()]; },
         getVisualTokenPoint(tokenId) { return normalizeTokenPoint(visualPoints.get(String(tokenId))); },
         isTokenMoving(tokenId) { return animations.has(String(tokenId)); },
+        focusToken:focus,
+        compactToken(id){return models.has(id) && pixelsPerMeter(api)*1.5<36 && !stackFor(id);},
         isTokenStacked(tokenId) { return Boolean(stackFor(String(tokenId))); },
         pickAttackTarget,
         prepareTokenVisualRoute(tokenId, points = []) {

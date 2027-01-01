@@ -1,3 +1,4 @@
+import { floorPassage, passageLabels } from './floor-passage.js';
 import { createNavigationBase, createNavigationGrid, createRouteGrid, inspectDirectNavigationPath, nearestWalkablePoint } from '../engine/navigation.js';
 import { deriveSceneState } from '../engine/state.js';
 import { resolveTokenFloorId } from '../engine/floors.js';
@@ -49,7 +50,7 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
   const navigationCaches = new WeakMap();
   return ({ state, world = state?.preferences?.worldV2, scene, token, origin, waypoints = [], destination = null,
     operationType = 'token.movePath', ruleset, capabilities = null, status = null,
-    movementMode = null, verticalAction = null, isCanonicalData = null, canonicalMovementRuleset = null,
+    movementMode = null, verticalAction = null, passageId = null, isCanonicalData = null, canonicalMovementRuleset = null,
     includeSegments = false, checkLanding = false } = {}) => {
     const reposition = operationType === 'token.reposition';
     if (!reposition && token?.locked === true) return failure('token_locked');
@@ -92,7 +93,7 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
       navigationCaches.set(mapPackage, cache);
     }
     const derived = cache.derived;
-    const resolveSupport = !reposition && !transition && requestedMode === 'walk' && !verticalAction &&
+    const resolveSupport = operationType !== 'window.traverse' && !reposition && !transition && requestedMode === 'walk' && !verticalAction &&
       !token.flying && !token.levitating && (mapPackage.floors?.length > 1 || derived.structuralCuts?.some(c => c.tier === 'L0')) === true;
     const appState = { ...state, sceneEvents: scene.sceneEvents || [], preferences: { ...state?.preferences,
       worldV2: { ...world, activeSceneId: scene.id, scenes: [scene] }, featureStates: scene.featureStates || {}, occlusionShapes: scene.occlusionShapes || [] } };
@@ -171,9 +172,19 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
     const finalElevation = route.at(-1).elevationMeters;
     const changesElevation = route.some(p => Math.abs(p.elevationMeters - initialElevation) > 1e-9);
     const pitAction = verticalAction === 'pit-jump' || verticalAction === 'pit-climb';
-    if (pitAction) {
+    let link;
+    if (passageLabels.has(verticalAction) || passageId!=null) {
+      const passage=mapPackage.portals?.find(s=>s.id===passageId);
+      link=passage && operationType==='token.move' && requestedMode==='walk' && !transition &&
+        floorPassage(token,mapPackage,scene,derived,passage);
+      if (!link?.landing || link.action!==verticalAction || !destination || link.landing.x!==destination.x ||
+          link.landing.y!==destination.y || link.landing.elevationMeters!==finalElevation)
+        return failure('invalid_passage_destination',link?.reason || '通道、方向或落点已变化，请从入口邻格重新选择。');
+    } else if (pitAction) {
+      let blocked;
       const expected = operationType === 'token.move' && !transition && requestedMode === 'walk'
-        && resolvePitMove(token, mapPackage, derived);
+        && resolvePitMove(token, mapPackage, derived, (_,reason)=>{ blocked=reason; },scene);
+      if (blocked) return failure('path_blocked',blocked);
       if (!expected || expected.verticalAction !== verticalAction || !destination
         || expected.x !== destination.x || expected.y !== destination.y || expected.elevationMeters !== finalElevation) {
         return failure('invalid_pit_destination', '深坑或棋子位置已变化，请重新选择落点');
@@ -184,8 +195,8 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
         f.kind === 'basement' && f.baseElevationMeters === initialElevation))))) {
       return failure('invalid_destination');
     }
-    if (!reposition && !pitAction && changesElevation && movement.fly !== true) return failure('movement_flight_forbidden');
-    if (!reposition && !pitAction && changesElevation && requestedMode !== 'fly' && verticalAction !== 'landing') {
+    if (!reposition && !link && !pitAction && changesElevation && movement.fly !== true) return failure('movement_flight_forbidden');
+    if (!reposition && !link && !pitAction && changesElevation && requestedMode !== 'fly' && verticalAction !== 'landing') {
       return failure('movement_vertical_mode_required');
     }
     if (!reposition && verticalAction === 'takeoff' && !(initialElevation === 0 && finalElevation > 0)) {
@@ -201,6 +212,15 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
     });
     let budgetMeters = voluntary
       ? allowance?.budgetMeters ?? normalizeMovementBudget(scene.settings?.movementBudgetMetersPerTurn) : null;
+    if(voluntary){
+      const inCombat=state?.preferences?.combatSystem?.combat?.state==='active';
+      if(!inCombat){
+        const mode=scene.settings?.explorationMode??(budgetMeters==null?'free':'limited');
+        if(mode==='free')budgetMeters=null;
+        else if(mode!=='limited'||budgetMeters==null)return failure('movement_policy_missing');
+      }
+      if(speedMeters===0 || inCombat && allowance && !(speedMeters>0))return failure('movement_speed_invalid');
+    }
     const turnKey = allowance?.turnKey ?? movementTurnKey(state?.preferences?.combatSystem?.combat);
     let canStep = voluntary && !!allowance?.fiveFootStep;
     const profile = includeSegments ? {
@@ -209,13 +229,13 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
       speedMeters,
       ...(allowance && { speedUnits: allowance.speedUnits }),
     } : null;
-    const walk = resolveSupport && !changesElevation && route.every(p => p.elevationMeters === initialElevation)
-      ? walkingRoute(mapPackage, derived, from, route, baseMoverContext.floorId, baseMoverContext.diameterMeters) : null;
+    const walk = link ?? (resolveSupport && !changesElevation && route.every(p => p.elevationMeters === initialElevation)
+      ? walkingRoute(mapPackage, derived, from, route, baseMoverContext.floorId, baseMoverContext.diameterMeters) : null);
     if (walk?.error) return failure(walk.code || 'invalid_pit_destination', walk.error);
     // The caller marks an ordinary requested destination. Internal collision
     // probes, stair crossings and repricing a forced stop are not destinations.
     const end = route.at(-1);
-    if (checkLanding && voluntary && !transition && !pitAction && !walk?.stairLanding &&
+    if (checkLanding && voluntary && !transition && !link && !pitAction && !walk?.stairLanding &&
         mapPackage.gridSnap === 'cell' && (end.x !== from.x || end.y !== from.y)) {
       const grid = calibratedGrid(mapPackage);
       if (!grid) return failure('movement_grid_invalid', '地图格距无效，请先检查标定。');
@@ -247,8 +267,11 @@ export function createMovementAuthority(resolveMapPackage, { prepareActorInputs 
         ...(level ? {} : { elevationAtPoint,
           heightProfileKey: `${from.x},${from.y},${from.elevationMeters}:${waypoint.x},${waypoint.y},${waypoint.elevationMeters}` }),
       });
-      const inspection = inspectDirectNavigationPath(segmentNavigation, from, waypoint, {
-        diameterMeters: tokenDiameterMeters(token), allowBlockedStartEscape: stepIndex === 0,
+      // Only the operation layer resolves a legal window and its exact landing.
+      // The crossed sill is not a walkable segment. Price the full displacement.
+      const vault = operationType === 'window.traverse';
+      const inspection = inspectDirectNavigationPath(segmentNavigation, vault ? waypoint : from, waypoint, {
+        diameterMeters: tokenDiameterMeters(token), allowBlockedStartEscape: !vault && stepIndex === 0,
       });
       if (segmentNavigation.loadedChunkCount > 128) {
         for (const [key, value] of cache.grids) if (value === segmentNavigation) cache.grids.delete(key);

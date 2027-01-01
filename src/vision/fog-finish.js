@@ -67,6 +67,21 @@ export function createFogFinish(root, createCanvas = () => root.ownerDocument.cr
     small.restore();
     target.globalAlpha = .74;
     target.drawImage(edge, 0, 0, width, height);
+
+    // Soften the steps just inside the visible side of a slanted cut. Keep
+    // the original 1:5 label samples and the foreground mask intact. Drawing
+    // behind it leaves every opaque pixel byte-for-byte unchanged.
+    small.save();
+    small.globalCompositeOperation = 'source-out';
+    small.filter = 'blur(1.25px)';
+    small.drawImage(edge, 0, 0);
+    small.restore();
+    const previousBlend = target.globalCompositeOperation;
+    target.globalCompositeOperation = 'destination-over';
+    target.globalAlpha = .86;
+    target.drawImage(edge, 0, 0, width, height);
+    target.globalCompositeOperation = previousBlend;
+    target.globalAlpha = .74;
     return labels;
   }
   function updateLabels(alpha, width, height) {

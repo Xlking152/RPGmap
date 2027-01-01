@@ -1,0 +1,28 @@
+{
+  "id": "kit-bazaar-lion",
+  "purpose": "镇阶石狮",
+  "material": "stone",
+  "source": "素材库/兰州坊市外观/v1/landmark.png",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    0.7133,
+    0.92
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "sourceSha256": "4de8cb1c824563ef1a384333ac5d1eab01ab4a2f09b173751813a6845e19f6f6",
+  "sourceFrame": [
+    64,
+    4,
+    297,
+    379
+  ],
+  "state": "static",
+  "sha256": "92cdfa227e165a25ab69142611638cf633ab2b46d97bd84534414da842a60caa"
+}

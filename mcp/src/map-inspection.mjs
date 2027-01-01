@@ -13,6 +13,7 @@ import { featureForOcclusionDoor } from '../../src/world/occlusion-config.js';
 import { effectiveFeatureOpen } from '../../src/world/feature-states.js';
 import { listScenePortals, validatePortalUse } from '../../src/engine/portals.js';
 import { isFeatureOnFloor, primaryFloorId, resolveTokenFloorId } from '../../src/engine/floors.js';
+import { unsupportedOpenings } from '../../src/engine/opening-support.js';
 import { deriveSceneState } from '../../src/engine/state.js';
 
 export function doorFeatures(scene, map) {
@@ -32,6 +33,7 @@ export function doorFeatures(scene, map) {
 }
 
 export function listSceneDoors(scene, map, features = doorFeatures(scene, map)) {
+  const missing=unsupportedOpenings(map,deriveSceneState(scene.sceneEvents||[]));
   return Array.from(features, ([featureId, f]) => {
     const state = scene.featureStates?.[featureId] || {};
     const point = f.center || f.entrance;
@@ -43,7 +45,7 @@ export function listSceneDoors(scene, map, features = doorFeatures(scene, map)) 
       locked: state.locked ?? f.interaction?.locked ?? false,
       center: Array.isArray(point) && point.length >= 2 ? { x: Number(point[0]), y: Number(point[1]) } : null,
     };
-  });
+  }).filter(f=>!missing.has(f.featureId));
 }
 
 function feasibility(result) {

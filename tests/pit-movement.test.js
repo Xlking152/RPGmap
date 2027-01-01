@@ -12,16 +12,18 @@ const map = { id: 'test', width: 40, height: 40, metersPerUnit: 0.5, features: [
   { id: 'other', elevationMeters: -1, polygon: [[1, 1], [5, 1], [5, 5], [1, 5]] },
   { id: 'basin', elevationMeters: -2, polygon: [[20, 1], [32, 1], [32, 31], [20, 31]] },
 ] };
-const token = { id: 'pc', actorId: 'hero', placement: 'map', x: 15, y: 15, elevationMeters: 0 };
+const token = { id: 'pc', actorId: 'hero', placement: 'map', x: 16.5, y: 15, elevationMeters: 0 };
 
 test('the closest pit edge works on a scaled map, from the centre and after undo', () => {
   const derived = deriveSceneState([]);
   const jump = resolvePitMove(token, map, derived);
   assert.deepEqual(jump, { x: 22.4, y: 15, elevationMeters: -2, verticalAction: 'pit-jump' });
-  const below = { ...token, ...jump, x: 25 };
+  assert.equal(resolvePitMove({ ...token, x: 15 },map,derived), null);
+  assert.equal(resolvePitMove({ ...token, ...jump, x: 25 },map,derived), null);
+  const below = { ...token, ...jump, x: 23.5 };
   assert.deepEqual(resolvePitMove(below, map, derived), { x: 17.6, y: 15, elevationMeters: 0, verticalAction: 'pit-climb' });
   assert.deepEqual(resolvePitMove(below, { ...map, terrainElevationZones: [] }, derived),
-    { x: 25, y: 15, elevationMeters: 0, verticalAction: 'pit-climb' });
+    { x: 23.5, y: 15, elevationMeters: 0, verticalAction: 'pit-climb' });
   assert.equal(resolvePitMove({ ...token, floorId: 'L4-2' }, map, derived), null);
   assert.equal(resolvePitMove({ ...token, x: 10 }, map, derived), null);
   assert.match(new Map(describeObjectInspector({}, below, {}).properties).get('高度'), /^-/);

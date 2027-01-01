@@ -1,3 +1,4 @@
+import {pixelsPerMeter,viewMetrics} from '../engine/view-metrics.js';
 import { escapeHtml } from '../ui/html.js';
 import L from 'leaflet';
 import { latLngToWorld, worldToLatLng } from '../engine/geometry.js';
@@ -101,11 +102,7 @@ export function createMovementGhostRenderer() {
         }
       }
 
-      function pixelsPerMeter() {
-        const origin = api.map.latLngToContainerPoint(worldToLatLng({ x: 0, y: 0 }, api.mapPackage.height));
-        const unit = api.map.latLngToContainerPoint(worldToLatLng({ x: 1, y: 0 }, api.mapPackage.height));
-        return (Math.hypot(unit.x - origin.x, unit.y - origin.y) || 1) / (api.mapPackage.metersPerUnit || 1);
-      }
+
 
       function previewMembers() {
         const group = api.movementUi?.getGroupPreviewMembers?.() || [];
@@ -121,7 +118,7 @@ export function createMovementGhostRenderer() {
         const leaderPoint = latLngToWorld(endpoint.getLatLng(), api.mapPackage.height);
         const blocked = sameColor(endpoint.options?.color, BLOCKED_ROUTE_COLOR);
         const activeIds = new Set();
-        const scale = pixelsPerMeter();
+        const scale = pixelsPerMeter(api);
         for (const member of members) {
           const model = tokenModel(member.tokenId);
           if (!model) continue;
@@ -129,7 +126,7 @@ export function createMovementGhostRenderer() {
           activeIds.add(id);
           const point = { x: leaderPoint.x + Number(member.dx || 0), y: leaderPoint.y + Number(member.dy || 0) };
           const latLng = worldToLatLng(point, api.mapPackage.height);
-          const sizePixels = Math.max(18, Math.min(144, model.diameterMeters * scale));
+          const sizePixels = Math.max(36, model.diameterMeters * scale);
           const descriptor = createTokenGhostDescriptor(model, point, { blocked, sizePixels });
           if (!descriptor) continue;
           let marker = ghostMarkers.get(id);

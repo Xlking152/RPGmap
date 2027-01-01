@@ -178,6 +178,16 @@ export function selectEnvironment(scope,map,scene) {
     ...(map.liquidBodies||[]).map(b=>b.polygon).filter(Boolean),
     ...records.filter(g=>g.info.floorId===street.id&&(g.water||g.feature.bridgeOverWater)).map(g=>g.polygon)
   ]):[];
+  // A protected opening needs its installation footprint even on a whole-wall edit.
+  if(!scope.repair)for(const item of records){
+    if(!['保护','不可破坏'].includes(item.reason))continue;
+    const f=item.feature;
+    const host=groups.get(f.interaction?.hostFeatureId||f.hostFeatureId);
+    if(!host||host.info.floorId!==item.info.floorId||!substantial(clip(host.overlap,item.polygon)))continue;
+    host.overlap=cut(host.overlap,item.polygon);
+    host.clipped=true;
+    if(!substantial(host.overlap))host.reason='保护安装面';
+  }
   for(const item of records){
     const {feature:f,info,overlap}=item;
     const host=groups.get(f.interaction?.hostFeatureId||f.hostFeatureId);

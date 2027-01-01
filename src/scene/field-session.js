@@ -181,6 +181,45 @@ export function beginFields(state,scene,map,context,kind,id=keyFor(context,kind)
     const ids=new Set(scene.fields.filter(f=>f.duration===phase&&f.untilTokenId===tokenId).map(f=>f.id));
     if(ids.size)remove(ids);
   }
+  // Resolve contacts once in common path order. No preview rolls or per-token
+  // commits. A later member can stop the entire group before the leader's hit.
+  function moveParty(records,mode) {
+    const events=[];
+    for(const r of records){
+      if(scene.fieldTasks?.some(row=>row.tokenId===r.token.id))reject('请等待区域裁定。','field_pending');
+      const start=origin(r.token,map);
+      const contacts=r.validation?.contactRoute;
+      const points=(contacts||r.route).map(p=>({...p,floorId:p.floorId||start.floorId,
+        elevationMeters:p.elevationMeters??start.elevationMeters}));
+      for(const e of routeContacts(regions(),start,points,r.validation?.movementMode||mode)){
+        const end=points[e.index], begin=e.index?points[e.index-1]:start;
+        const i=contacts?end.index:e.index;
+        const a=i?r.route[i-1]:start,b=r.route[i];
+        const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy;
+        const project=t=>{
+          if(!contacts||!den)return t;
+          const p=along(begin,end,t);
+          return Math.min(1,Math.max(0,((p.x-a.x)*dx+(p.y-a.y)*dy)/den));
+        };
+        events.push({r,e,i,t:project(e.t),through:project(e.through??1),length:Math.sqrt(den)*(map.metersPerUnit||1)});
+      }
+    }
+    events.sort((a,b)=>a.i-b.i||a.t-b.t||a.r.tokenId.localeCompare(b.r.tokenId)||a.e.field.id.localeCompare(b.e.field.id));
+    let halt;
+    for(const item of events){
+      if(halt&&(halt.i!==item.i||item.t-halt.t>1e-9))break;
+      const hit=apply(item.r.token,item.e.field,item.e.phase);
+      if(hit?.stop||hit?.pending)halt??=item;
+    }
+    if(!halt)return;
+    const {i,t,length,through}=halt;
+    const next=events.find(x=>x.i===i&&x.t>t)?.t??1;
+    const u=t+Math.max(0,Math.min((Math.min(next,through)-t)/2,1e-5/Math.max(length,1e-8)));
+    for(const r of records){
+      const a=i?r.route[i-1]:origin(r.token,map), b=r.route[i];
+      r.partyPrefix=[...r.route.slice(0,i),along(a,b,u)];
+    }
+  }
   function move(t,route,mode,landing=false,contactRoute=null){
     if(scene.fieldTasks?.some(row=>row.tokenId===t.id))reject('请等待主持人处理区域裁定。','field_pending');
     const start=origin(t,map);
@@ -257,7 +296,7 @@ export function beginFields(state,scene,map,context,kind,id=keyFor(context,kind)
     if(write)messages.splice(0,write);
     return true;
   }
-  return {watch,regions,pulse,turn,advance,remove,move,apply,finish,hits,order,appendEvent};
+  return {watch,regions,pulse,turn,advance,remove,move,moveParty,apply,finish,hits,order,appendEvent};
 }
 
 export function editField(state,scene,map,payload,context) {

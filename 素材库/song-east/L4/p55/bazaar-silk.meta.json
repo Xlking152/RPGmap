@@ -1,0 +1,28 @@
+{
+  "id": "kit-bazaar-silk",
+  "purpose": "彩帛布案",
+  "material": "wood",
+  "source": "素材库/兰州坊市外观/v1/landmark.png",
+  "pixelsPerGrid": 128,
+  "pairingMode": "none",
+  "seamlessTile": false,
+  "blocksMovement": false,
+  "blocksVision": false,
+  "gridSize": [
+    1.2467,
+    1.0467
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "sourceSha256": "4de8cb1c824563ef1a384333ac5d1eab01ab4a2f09b173751813a6845e19f6f6",
+  "sourceFrame": [
+    7,
+    882,
+    399,
+    335
+  ],
+  "state": "static",
+  "sha256": "89a29ff52610f767e2ff799ce81df33471d0e224d85eb5411ce65cd5ab57bd93"
+}

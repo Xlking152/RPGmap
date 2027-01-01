@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { calibratedGrid, gridCenter } from '../src/engine/tactical-grid.js';
+import { calibratedGrid, gridCenter, gridFootprintFits } from '../src/engine/tactical-grid.js';
 import { newProject, validateProject } from '../src/map-editor/project.js';
 import { alignOpening } from '../src/map-editor/openings.js';
 import { snapPoint } from '../src/map-editor/brush.js';
@@ -23,8 +23,8 @@ const empty={id:'p8-grid',version:'1.0.0',width:40,height:40,metersPerUnit:1,gri
   gridMode:'tactical',gridSnap:'cell',features:[]};
 
 function visit(map,start,route,options={}) {
-  const {floorId='L4-1',diameterMeters=1,featureStates={},...overrides}=options;
-  const token={id:'a',actorId:'hero',placement:'map',...at(start),diameterMeters,floorId,
+  const {floorId='L4-1',diameterMeters=1,sizeProfileVersion,featureStates={},...overrides}=options;
+  const token={id:'a',actorId:'hero',placement:'map',...at(start),diameterMeters,sizeProfileVersion,floorId,
     elevationMeters:map.floors?.find(f=>f.id===floorId)?.baseElevationMeters||0};
   const scene={id:'test',mapPackage:{id:map.id,version:map.version},tokens:[token],featureStates,sceneEvents:[]};
   const world={activeSceneId:scene.id,scenes:[scene],actors:[]};
@@ -170,6 +170,26 @@ test('P8 the three original inn openings and the corridor grid are independent. 
           if(dx)assert.ok(!visit(map,[x+dx,a],[[x+dx,b]],opts).valid);
         }
       }
+    }
+  }
+});
+
+test('B25 v2 rotated cell landing and old footprint on the same calibration',()=>{
+  for(const metersPerUnit of [.5,1])for(const gridRotationDeg of [0,5,30]){
+    const map={...empty,width:160,height:160,gridOrigin:[20.2,17.75],gridRotationDeg,metersPerUnit};
+    const grid=calibratedGrid(map);
+    for(const diameterMeters of [1,1.5,5,10,20]){
+      const sizeProfileVersion=diameterMeters===1.5?2:undefined;
+      const span=Math.ceil(diameterMeters/1.5);
+      const a=gridCenter({x:72,y:70},grid,1,span);
+      const theta=gridRotationDeg*Math.PI/180;
+      const b=gridCenter({x:a.x+grid.meters*Math.cos(theta),y:a.y+grid.meters*Math.sin(theta)},grid,1,span);
+      assert(gridFootprintFits(map,grid,b,diameterMeters));
+      const trial=(extra=0)=>visit(map,[a.x,a.y],[[b.x+extra,b.y]],{diameterMeters,sizeProfileVersion});
+      const v=trial();assert(v.valid,JSON.stringify(v));
+      near(v.costMeters,1.5,2e-6);assert.equal(trial(.001).code,'movement_grid_misaligned');
+      assert(!gridFootprintFits(map,grid,{x:.1,y:40},diameterMeters));
+      console.log(JSON.stringify({metersPerUnit,gridRotationDeg,diameterMeters,span,a,b,cost:v.costMeters}));
     }
   }
 });

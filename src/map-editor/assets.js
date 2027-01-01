@@ -10,6 +10,9 @@ function bytes(data) {
 
 export function usedImages(project) {
   const ids = new Set(Object.values(project.finishes || {}));
+  for (const v of project.materialVersions || []) {
+    ids.add(v.imageId); ids.add(v.sourceId); if (v.normalId) ids.add(v.normalId);
+  }
   for (const bp of project.blueprints || []) for (const id of bp.dependencies || []) ids.add(id);
   for (const layer of project.backgrounds || []) ids.add(layer.assetId);
   for (const item of project.objects) {
@@ -57,7 +60,7 @@ export function imageStore(fetchImpl) {
   return {
     url:id => cache.get(id)?.url,
     candidates:id => cache.get(id)?.candidates || [],
-    library:async () => library ??= await request('materials'),
+    library:async refresh => !refresh && library || (library=await request('materials')),
     async read(file) {
       if (file.size > 10*1024*1024) throw new Error('单图不能超过 10 MiB。');
       if (file.type && ![...imageTypes,'application/octet-stream'].includes(file.type)) throw new Error('请选择 PNG、JPEG、WebP 或静态 SVG。');

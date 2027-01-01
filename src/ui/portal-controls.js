@@ -1,3 +1,5 @@
+import { floorPassage, passageLabels } from '../movement/floor-passage.js';
+import {unsupportedOpenings} from '../engine/opening-support.js';
 import L from 'leaflet';
 import { guardMapPress } from '../interaction/action-press.js';
 import { openingIcon } from '../interaction/opening-art.js';
@@ -146,6 +148,10 @@ export function createPortalControlsSystem() {
         layout = null;
         clearPreview = null;
         layer.clearLayers();
+        if(['action-aim','aoe'].includes(api.getTool?.())){
+          api.featureControls?.useTokenControls?.(true,new Map());
+          return;
+        }
         const drawn = new Map();
         for (const shape of [...(map.occlusionShapes || []), ...(activeScene?.occlusionShapes || [])]) {
           if (shape.kind !== 'door') continue;
@@ -269,7 +275,7 @@ export function createPortalControlsSystem() {
 
         const features = new Map((map.features || []).map(f => [String(f.id), f]));
         for (const portal of api.portals.list(activeFloorId)) {
-          if (portal.stair || !activeToken || distance(portal) > portal.radiusMeters + 1e-6) continue;
+          if (portal.stair || portal.chimney || !activeToken || distance(portal) > portal.radiusMeters + 1e-6) continue;
           const hidden = p => p?.hidden || p?.visibility?.mode === 'gm';
           if (tokenControls && (hidden(portal) || hidden(features.get(portal.doorId)) || !inSight(portal))) continue;
           const breach = portal.reason === 'slab-breach';
@@ -302,6 +308,7 @@ export function createPortalControlsSystem() {
         const sight = new Map();
         const view = {
           scene:activeScene, mapPackage:map, token:activeToken, range, derived,
+          missing:unsupportedOpenings(map,derived),
           destroyed:new Set(derived.destroyedObjectIds.map(String)),
           source:{ role:tokenControls ? 'player' : 'gm' },
           occluders(floorId) {
@@ -360,8 +367,25 @@ export function createPortalControlsSystem() {
           }, resolved?.to, win.center);
         }
 
-        let rim;
-        const pit = activeToken && resolvePitMove(activeToken, map, derived, point => { rim = point; });
+        if (activeToken) for (const portal of map.portals || []) {
+          if (!portal.stair && !portal.chimney || portal.hidden || portal.visibility?.mode==='gm') continue;
+          const link=floorPassage(activeToken,map,activeScene,derived,portal);
+          if (!link || !inSight(link.entry)) continue;
+          const {entry,landing,action,reason}=link;
+          const label=passageLabels.get(action);
+          const hint=reason ? label+' · '+reason : label;
+          const icon=portal.chimney ? passIcon(action==='chimney-out') : action==='stairs-up' ? climbIcon : jumpIcon;
+          mark('passage:'+portal.id,entry,style=>button(style+' data-passage="'+action+'"',hint,icon),async ()=>{
+            if (!landing) return api.showToast?.(hint,'warning');
+            await operate('token.move',{tokenId,placement:'map',movementMode:'walk',passageId:portal.id,
+              verticalAction:action,x:landing.x,y:landing.y,elevationMeters:landing.elevationMeters},action);
+            api.showToast?.('已'+label,'success');
+          },landing,entry);
+        }
+        let rim,blockedPit;
+        const pit = activeToken && resolvePitMove(activeToken, map, derived, (point,reason) => { rim=point;blockedPit=reason; },activeScene);
+        if (blockedPit && inSight(rim)) mark('pit:'+tokenId,rim,style=>button(style,blockedPit,climbIcon),
+          ()=>api.showToast?.(blockedPit,'warning'));
         if (pit && (pit.verticalAction === 'pit-climb' || inSight(rim || pit))) {
           const climb = pit.verticalAction === 'pit-climb';
           const label = climb ? '爬出深坑' : '跳入深坑';
