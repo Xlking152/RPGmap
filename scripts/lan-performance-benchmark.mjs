@@ -1,3 +1,4 @@
+import { bindMovementId } from '../src/movement/operation-id.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -108,7 +109,8 @@ try {
   const moveBytes = { requestMax: 0, responseMax: 0 };
 
   async function perform(type, index) {
-    const operationId = `lan-bench-${type}-${index}-${revision}`;
+    const nonce = `lan-bench-${type}-${index}-${revision}`;
+    const operationId = type === 'move' ? bindMovementId(revision, nonce) : nonce;
     let write;
     if (type === 'move') {
       const tokenId = `token-${index % TOKEN_COUNT}`;
