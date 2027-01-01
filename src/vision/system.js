@@ -865,7 +865,11 @@ export function createVisionFogSystem() {
         explorationDirty = true;
         scheduleRender(null);
       };
-      api.map.on?.('move zoom resize viewreset', scheduleViewportRender);
+      // Leaflet resets the pixel origin before move, then emits viewreset
+      // after zoomend. Reposition on a standalone reset without redrawing
+      // the mask that was already committed for this camera.
+      api.map.on?.('move zoom resize', scheduleViewportRender);
+      api.map.on?.('viewreset', positionCanvases);
       const animateViewport = event => { animatedZoom = { center: event.center, zoom: event.zoom }; positionCanvases(); };
       // Leaflet can snap directly to a new scale within the current frame.
       // The SVG is already at its destination. A deferred draw would expose
@@ -891,7 +895,8 @@ export function createVisionFogSystem() {
         lightSpillLayer?.dispose();
         explorationGeneration += 1;
         off.forEach(dispose => dispose());
-        api.map.off?.('move zoom resize viewreset', scheduleViewportRender);
+        api.map.off?.('move zoom resize', scheduleViewportRender);
+        api.map.off?.('viewreset', positionCanvases);
         api.map.off?.('zoomanim', animateViewport);
         api.map.off?.('zoomend', finishViewport);
         if (renderFrame) {
