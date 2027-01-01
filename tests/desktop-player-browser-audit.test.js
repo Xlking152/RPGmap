@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
-import { validatePlayerBrowserOptions, assertPlayerSceneState, assertPlayerBrowserMovement,
+import { ChromePlayer, withMovementConfirmation, validatePlayerBrowserOptions, assertPlayerSceneState, assertPlayerBrowserMovement,
   assertPlayerBrowserCoverage, readPlayerBrowserState, movePlayerBrowserProbe, preparePlayerBrowserProbe,
   playerBrowserButtonPoint, playerProbeCombatScope } from '../scripts/desktop-player-browser-audit.mjs';
 import { hostedBrowserRuntime } from './helpers/hosted-browser-runtime.js';
@@ -153,4 +153,22 @@ test('Restored-access identity clearing uses visible real buttons rather than di
   assert.match(source,/if\(expectReload&&lastState\)assert\.notEqual\(state\.timeOrigin,lastState\.timeOrigin/);
   assert.match(source,/sceneContent\(disk\.state\.preferences\.worldV2\.scenes/);
   assert.match(source,/closeOwnedBrowser/);
+});
+
+test('owned audit accepts only one matching movement dialog and always detaches',async()=>{
+  const client=new ChromePlayer({});
+  client.socket=new EventTarget();
+  const url='http://127.0.0.1:1234/game', answers=[];
+  client.evaluate=async()=>url;
+  client.call=async(method,{accept})=>{assert.equal(method,'Page.handleJavaScriptDialog');answers.push(accept);};
+  const show=patch=>client.socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({
+    method:'Page.javascriptDialogOpening',params:{url,type:'confirm',message:'确认开始长程移动？途中遇阻或开战时全队停止。',...patch}
+  })}));
+  assert.equal(await withMovementConfirmation(client,async()=>{show();return 1;}),1);
+  for(const patch of [{url:url+'/other'},{message:'确认删除？'},{type:'prompt'}])
+    await assert.rejects(withMovementConfirmation(client,async()=>show(patch)),/Unexpected dialog/);
+  await assert.rejects(withMovementConfirmation(client,async()=>{show();show();}),/Unexpected dialog/);
+  await assert.rejects(withMovementConfirmation(client,async()=>{throw Error('cancel');}),/cancel/);
+  show();
+  assert.deepEqual(answers,[true,false,false,false,true,false]);
 });

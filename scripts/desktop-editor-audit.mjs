@@ -421,7 +421,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     const {riverTransfer,verifyRiverWorld,verifyRiverRecovery}=await import('./desktop-river-inn.mjs');
     const {reference}=await riverTransfer(riverOutput,report.result.riverInn.sha256);
     report.freshHost=await withLocalGM({resources,mapFile:riverOutput,headless:true},async b=>{
-      const result=await verifyRiverWorld({evaluate:b.evaluate},reference);
+      const result=await verifyRiverWorld({evaluate:b.evaluate,call:b.send,on:b.on},reference);
       await b.restartHost();
       result.recovered=await verifyRiverRecovery({evaluate:b.evaluate},reference);
       assert.deepEqual(b.issues,[]);

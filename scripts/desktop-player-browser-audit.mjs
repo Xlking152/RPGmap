@@ -168,6 +168,29 @@ export async function sampleOwnedProcessMemory(pids) {
   const parsed=JSON.parse(String(stdout)||'[]');return {available:true,scope:'owned root processes and their descendants only',roots:pids,processes:Array.isArray(parsed)?parsed:[parsed]};
 }
 
+// Only the owned audit target, only during one prevalidated movement.
+// Reject unexpected dialogs instead of accepting a different operation.
+export async function withMovementConfirmation(client, move) {
+  const url = await client.evaluate('location.href');
+  const responses = [];
+  let failure;
+  const stop = client.on((method, params) => {
+    if (method !== 'Page.javascriptDialogOpening') return;
+    const accept = !responses.length && params.url === url && params.type === 'confirm'
+      && params.message === '确认开始长程移动？途中遇阻或开战时全队停止。';
+    if (!accept) failure = new Error('Unexpected dialog during audit movement');
+    responses.push(client.call('Page.handleJavaScriptDialog', {accept}).catch(error=>{failure=error;}));
+  });
+  try {
+    const result = await move();
+    await Promise.all(responses);
+    if (failure) throw failure;
+    return result;
+  } finally {
+    stop();
+  }
+}
+
 export class ChromePlayer {
   constructor({eventually,freePort,executable}) {this.eventually=eventually;this.executable=executable;this.freePort=freePort;this.pending=new Map();this.next=0;this.exceptions=[];}
   async launch(url) {
@@ -187,6 +210,14 @@ export class ChromePlayer {
       if(packet.method==='Runtime.exceptionThrown')this.exceptions.push(packet.params.exceptionDetails.exception?.description||packet.params.exceptionDetails.text);
       const task=this.pending.get(packet.id);if(!task)return;this.pending.delete(packet.id);clearTimeout(task.timer);packet.error?task.reject(new Error(packet.error.message)):task.resolve(packet.result);});
     await this.call('Runtime.enable');await this.call('Page.enable');
+  }
+  on(listener) {
+    const onMessage = event => {
+      const {method, params} = JSON.parse(String(event.data));
+      if (method) listener(method, params);
+    };
+    this.socket.addEventListener('message', onMessage);
+    return () => this.socket.removeEventListener('message', onMessage);
   }
   call(method,params={}) {const id=++this.next;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(id);reject(new Error(`Owned Chrome CDP timeout: ${method}`));},30000);
     this.pending.set(id,{resolve,reject,timer});try{this.socket.send(JSON.stringify({id,method,params}));}catch(error){clearTimeout(timer);this.pending.delete(id);reject(error);}});}

@@ -14,7 +14,7 @@ import { OriginWebSocket } from './desktop-origin-websocket.mjs';
 import { createWorldWal, worldWalChecksum } from '../deployment/local-server/world-wal.mjs';
 import { applyWorldOperationPatch } from '../src/world/operations.js';
 import { runDesktopSceneLifecycleAudit, validateSceneLifecycleOptions } from './desktop-scene-lifecycle-audit.mjs';
-import { createDesktopPlayerBrowserAudit, validatePlayerBrowserOptions } from './desktop-player-browser-audit.mjs';
+import { withMovementConfirmation, createDesktopPlayerBrowserAudit, validatePlayerBrowserOptions } from './desktop-player-browser-audit.mjs';
 import { expectedUpgradeFixture, selectInstalledMap, upgradeFixtureState, verifyBundledCatalogue } from './desktop-map-selection.mjs';
 import { checkEditorImport, desktopAuditProfile, prepareStreetSample, runDesktopEditorAudit, verifyEditorSession } from './desktop-editor-audit.mjs';
 
@@ -412,14 +412,19 @@ async function checkMapInput(worldId, historical = null) {
   assert.deepEqual(snapMovementPoint(finalPointer.world, movementStep), expectedDestination, 'the final pointer must map to the independently prevalidated World target');
   await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: finalPointer.x, y: finalPointer.y, button: 'left', buttons: 1 });
   await delay(80);
-  await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: finalPointer.x, y: finalPointer.y, button: 'left', buttons: 0, clickCount: 1 });
+  await debuggerClient.call('Page.enable');
   try {
-    await eventually(() => debuggerClient.evaluate(`(() => {const token=document.querySelector('#app').rpgMapApp.tokens.get('${tokenId}');return token?.x===${expectedDestination.x} && token?.y===${expectedDestination.y};})()`));
+    await withMovementConfirmation(debuggerClient, async () => {
+      await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: finalPointer.x, y: finalPointer.y, button: 'left', buttons: 0, clickCount: 1 });
+      return eventually(() => debuggerClient.evaluate(`(() => {const token=document.querySelector('#app').rpgMapApp.tokens.get('${tokenId}');return token?.x===${expectedDestination.x} && token?.y===${expectedDestination.y};})()`));
+    });
   } catch (error) {
     const diagnostic = await debuggerClient.evaluate(`(() => {const api=document.querySelector('#app').rpgMapApp,token=api.tokens.get('${tokenId}'),node=document.querySelector('[data-token-id="${tokenId}"]');return {before:window.__desktopSmokeDragBefore,events:window.__desktopSmokePointerTrace,movementKeyEvents:window.__desktopSmokeKeyboardTrace,movementKeyEventCount:window.__desktopSmokeKeyboardTrace.length,token:{x:token?.x,y:token?.y,movement:token?.movement},movement:api.movementUi?.getState?.(),selection:api.selection?.getSelectedTokenIds?.(),status:document.querySelector('[data-role="map-status"]')?.textContent,zoom:api.map.getZoom(),animatingZoom:Boolean(api.map._animatingZoom),hasFocus:document.hasFocus(),marker:node?{x:node.getBoundingClientRect().x,y:node.getBoundingClientRect().y,width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height}:null};})()`);
     diagnostic.movementWal = await desktopMovementWalDiagnostics(worldId, tokenId, dragBaseRevision).catch(failure => ({ error: failure.message }));
     findings.push({ test: 'strict CDP Token drag diagnostics', passed: false, drag, finalPointer, destination, expectedDestination, movementStep, fixture, diagnostic, browserExceptions });
     throw error;
+  } finally {
+    await debuggerClient.call('Page.disable');
   }
   await eventually(() => debuggerClient.evaluate(`(() => {
     const api=document.querySelector('#app').rpgMapApp, r=document.querySelector('[data-token-id="${tokenId}"]').getBoundingClientRect(), box=api.map.getContainer().getBoundingClientRect();

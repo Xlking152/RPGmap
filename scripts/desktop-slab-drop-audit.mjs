@@ -3,11 +3,12 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { snapMovementPoint } from '../src/movement/snap.js';
-import { approvedIdentity, ChromePlayer, chromeExecutable } from './desktop-player-browser-audit.mjs';
+import { withMovementConfirmation, approvedIdentity, ChromePlayer, chromeExecutable } from './desktop-player-browser-audit.mjs';
 
 const mapId = 'frontier-tavern-inn';
 const tokenId = 'slab-scout';
-const upstairs = ['L4-2',20.5,15.5,3];
+// Start 2 m west: the eastern start's 5 m fog cell is centered beyond the room wall.
+const upstairs = ['L4-2',16.5,15.5,3];
 const downstairs = ['L4-1',18.5,15.5,0];
 const blast = {
   shape:'circle', origin:{x:downstairs[1],y:downstairs[2]}, radius:0.8, sourceFloorId:'L4-2', zRange:[3,6],
@@ -85,6 +86,7 @@ function locateScout(api,id,target) {
   const x=box.left+box.width/2, y=box.top+box.height/2;
   if (document.elementFromPoint(x,y)?.closest('[data-token-id]')?.dataset.tokenId!==id) return null;
   const preview=api.movementFast.inspectTokenPath(id,[target]);
+  if (preview.code==='movement_unknown') return null; // wait for the Player's own fog projection
   const end=preview.supportedRoute?.at(-1);
   return { from:{x,y}, valid:preview.valid, reason:preview.reason, landing:end && [end.floorId,end.x,end.y,end.elevationMeters] };
 }
@@ -128,8 +130,10 @@ async function dragScout(browser,eventually,evidenceRoot,captureScreenshots) {
   assert.deepEqual(snapMovementPoint(final.world,1),blast.origin);
   await mouse('mouseMoved',final.x,final.y,1);
   await delay(80);
-  await mouse('mouseReleased',final.x,final.y,0);
-  const evidence=await wait(eventually,()=>browser.evaluate('window.slabDropEvidence.committed && window.slabDropEvidence'));
+  const evidence=await withMovementConfirmation(browser,async()=>{
+    await mouse('mouseReleased',final.x,final.y,0);
+    return wait(eventually,()=>browser.evaluate('window.slabDropEvidence.committed && window.slabDropEvidence'));
+  });
   assert.equal(evidence.portalUsed,false);
   assert.ok(evidence.trace.some(e=>e.type==='pointerdown' && e.token===tokenId && e.trusted));
   assert.ok(evidence.trace.some(e=>e.type==='pointermove' && e.trusted));

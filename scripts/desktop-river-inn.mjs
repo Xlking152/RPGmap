@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { inspectMapArchive } from '../src/packages/map-archive.js';
+import { withMovementConfirmation } from './desktop-player-browser-audit.mjs';
 import { placeActors } from './p8-cases.mjs';
 
 export const riverDigest=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -78,7 +79,7 @@ export async function verifyRiverWorld(client,reference) {
   assert.deepEqual(initial,{id:reference.id,version:reference.version,featureCount:reference.features,
     lights:reference.lights,tokens:0,events:0});
   await placeActors(view,[[8.5,40.5]],{id:'river-visitor',floorId:'L4-1'});
-  const visit=await view.invoke(async a=>{
+  const visit=await withMovementConfirmation(client,()=>view.invoke(async a=>{
     const scene=()=>a.world.getActiveScene(),sceneId=scene().id;
     const id=a.tokens.list()[0].id;
     const command=(type,payload)=>a.world.performOperations([{type,payload:{sceneId,...payload}}]);
@@ -99,7 +100,7 @@ export async function verifyRiverWorld(client,reference) {
     const upstairs=await move([[10.5,6.5]]);
     const features=a.map.getContainer().querySelectorAll('[data-feature-id]').length;
     return {night,blocked,exterior,inside,upstairs,features};
-  });
+  }));
   assert.equal(visit.night,'dark');
   assert.equal(visit.blocked,true);
   assert.deepEqual(visit.exterior,[8.5,13.5,'L4-1']);
@@ -138,7 +139,8 @@ export async function importRiverInn({client,before,file,expectedSha256,eventual
     for(const key of ['id','version','fingerprint'])assert.equal(install[key],reference[key]);
     assert.ok(install.worldId);
     await openRiverWorld(client,install.worldId,eventually);
-    const result=await verifyRiverWorld(client,reference);
+    await client.call('Page.enable');
+    const result=await verifyRiverWorld(client,reference).finally(()=>client.call('Page.disable'));
     assert.deepEqual(blocked,[]);
     assert.deepEqual(errors,[]);
     return {...reference,...result,worldId:install.worldId,priorWorlds:before.worlds.length,externalRequests:blocked.length};

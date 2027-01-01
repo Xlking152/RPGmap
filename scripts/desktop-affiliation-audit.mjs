@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { approvedIdentity, ChromePlayer, chromeExecutable, movePlayerBrowserProbe } from './desktop-player-browser-audit.mjs';
+import { withMovementConfirmation, approvedIdentity, ChromePlayer, chromeExecutable, movePlayerBrowserProbe } from './desktop-player-browser-audit.mjs';
 
 // Run against a fresh bundled World. Each Chrome process gets an independent temporary profile.
 export async function runAffiliationAudit({ gm, eventually, freePort, catalogue, evidenceRoot,
@@ -116,14 +116,16 @@ export async function runAffiliationAudit({ gm, eventually, freePort, catalogue,
           stage = 'player light movement';
           await screenshot(owner, 'player-orb');
           await screenshot(gm, 'gm-orb');
-          const target = await game(owner, (api, id) => {
+          // The authoritative fog projection can arrive after the Token.
+          const target = await eventually(() => game(owner, (api, id) => {
             const t = api.tokens.get(id);
             return [[1,0],[0,1],[-1,0],[0,-1]].map(([dx,dy]) => ({ x:t.x+dx, y:t.y+dy }))
               .find(point => api.movementFast.inspectTokenMove(id, point).valid);
-          }, id);
+          }, id), { timeoutMs: 10000 });
           assert.ok(target, 'no legal light movement');
-          const move = await game(owner, movePlayerBrowserProbe, id, target);
+          const move = await withMovementConfirmation(owner, () => game(owner, movePlayerBrowserProbe, id, target));
           assert.equal(move.committed, true, JSON.stringify(move));
+          assert.deepEqual(move.to, target);
           await eventually(async () => {
             const remote = await read(gm, id);
             return remote.x === move.to.x && remote.y === move.to.y;
