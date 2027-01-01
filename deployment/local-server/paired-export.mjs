@@ -1,3 +1,6 @@
+import {editorRecipe as installedRecipe} from '../../scripts/map-studio/paired.mjs';
+import {openMap} from '../../scripts/map-studio/build.mjs';
+import {mapFileHash} from '../../src/packages/map-archive.js';
 import {basename,join} from 'node:path';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -21,11 +24,27 @@ async function loadInputs(id,digest){
     return editorRecipe(id,digest);
   }else{
     recipes??=JSON.parse(await readFile(join(directory,'scene-recipes.json'),'utf8'));
-    const entry=recipes.maps.find(m=>m.spec.id===id);
-    if(entry)return {...entry,index:recipes.index,original:inspectMapArchive(await readFile(
-      join(directory,'../bundled-maps',(entry.bundle??entry.spec).filename)))};
+    const entry=recipes.maps.find(m=>m.bundle.id===id);
+    if(entry) {
+      const original=inspectMapArchive(await readFile(join(directory,'../bundled-maps',entry.bundle.filename)));
+      return installedSceneRecipe(recipes,entry,original,digest);
+    }
   }
   throw Error('未找到匹配的内置场景，请核对工程编号。');
+}
+
+export function installedSceneRecipe(recipes,entry,original,digest) {
+  const {bundle,keys,source}=entry;
+  if(original.fingerprint!==bundle.fingerprint||original.manifest.id!==bundle.id)throw Error('内置场景身份不符');
+  const local=new Map([...original.files.values()].map(bytes=>[mapFileHash(bytes),bytes]));
+  const library={index:recipes.index,revision:0,changed:()=>false,roof:()=>recipes.roof,
+    read(key){
+      const hash=keys[key];
+      const bytes=local.get(hash)??Buffer.from(recipes.extra[hash]??'','base64');
+      if(!bytes.length||mapFileHash(bytes)!==hash)throw Error('制作素材缺失或损坏 '+key);
+      return bytes;
+    }};
+  return installedRecipe(bundle.id,digest,(id,options)=>openMap(id,{...options,library,readSource:name=>source[name]}));
 }
 
 async function compile(input,load,preview=false){

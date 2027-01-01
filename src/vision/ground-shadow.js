@@ -18,7 +18,7 @@ function normalizedRingArea(ring) {
 
 /** Continuous shadows use the same edge projection as authoritative five-metre Fog. */
 export function projectVisionOcclusion({ source, radiusUnits, occluders = [], metersPerUnit = 1,
-  paddingUnits = 0, includeFacades = true } = {}) {
+  paddingUnits = 0, includeFacades = true, includeStructures = false } = {}) {
   const hostOccluderId = resolveSourceHostOccluderId(source, occluders, metersPerUnit);
   const visibleOccluders = visionOccludersForSource(source, occluders, metersPerUnit);
   const shadows = [], facades = [], owners = [];
@@ -75,7 +75,10 @@ export function projectVisionOcclusion({ source, radiusUnits, occluders = [], me
   }
   const shadowBounds = includeFacades ? shadows.map(rings => boundsOf(rings.flat())) : [];
   if (includeFacades) for (const obstacle of candidates) {
-    if (obstacle.kind !== 'building') continue;
+    // Show only actual structural surfaces. Keep anonymous, GM-drawn
+    // occluders private and never subtract a shadow from target perception.
+    if (obstacle.kind !== 'building' && !(includeStructures && obstacle.featureId
+      && ['wall','door','window'].includes(obstacle.kind))) continue;
     // A facade is presentation only. It cannot make a Token or Fog cell visible.
     const visibleFront = obstacle.polygons.some(([ring]) => ring.some((a, i) => {
       const b = ring[(i + 1) % ring.length];

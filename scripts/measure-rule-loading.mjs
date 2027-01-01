@@ -1,3 +1,4 @@
+import {currentStage} from './current-stage.mjs';
 // Measure the staged app on loopback. Never attach to a running Chrome or
 // inherit the user's active world, installed packages, books or credentials.
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ import { minimalRuleset } from '../src/rulesets/minimal/index.js';
 import { buildRulesetPackage } from './build-ruleset.mjs';
 import { closeOwnedBrowser, rejectPendingCdp } from './owned-browser-close.mjs';
 
-const resources = resolve(process.env.RPGMAP_CARD_RESOURCES || 'artifact/desktop-stage/resources');
+const resources = await currentStage(process.env.RPGMAP_CARD_RESOURCES || 'artifact/desktop-stage/resources');
 const script = join(resources,'server/server.mjs');
 const app = join(resources,'app');
 const chrome = process.env.RPGMAP_CHROME || join(process.env.ProgramFiles || 'C:/Program Files','Google/Chrome/Application/chrome.exe');

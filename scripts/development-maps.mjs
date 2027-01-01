@@ -2,19 +2,20 @@ import { buildMap } from './map-studio/build.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir, lstat } from 'node:fs/promises';
 import path from 'node:path';
-import { STANDARD_BUNDLED_MAPS } from './release-map.mjs';
+import { STUDIO_MAPS } from './release-map.mjs';
 import { inspectAnyMapArchive } from '../deployment/local-server/package-store.mjs';
 import { mapFileHash } from '../src/packages/map-archive.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 export const developmentDir = path.join(root, 'artifact', 'development-maps');
+// Historical 50-scene regression fixture only. Never seed this archive.
 export const town = Object.freeze({
   id: 'lanzhou-region', version: '1.4.3', filename: 'Lanzhou-1.4.3.rpgmap',
   sourceDir: 'maps/studio/lanzhou-region',
   fingerprint: '49ff5d9dc711d24293a500e9d620bc5b68d3a930957792db471eb518bcf79657',
   sha256: '25366e09fe46ebfb5ff7e68b1c980300d20947e9e29da3d2ad75b79dc1e83cc8',
 });
-export const developmentMaps = Object.freeze([...STANDARD_BUNDLED_MAPS, town]);
+export const developmentMaps = STUDIO_MAPS;
 assert.equal(new Set(developmentMaps.map(m=>m.id)).size, 8);
 
 export function verifyIdentity(spec, inspected) {
@@ -30,10 +31,6 @@ export async function inspectDevelopmentFile(dir, spec) {
   const { inspected } = inspectAnyMapArchive(bytes);
   verifyIdentity(spec, inspected);
   const sha256 = mapFileHash(bytes);
-  if (spec === town) {
-    assert.equal(sha256, town.sha256);
-    assert.equal(inspected.scenes.size, 50);
-  }
   return {spec, bytes, inspected, sha256};
 }
 export async function townSource() {

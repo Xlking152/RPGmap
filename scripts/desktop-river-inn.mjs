@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { inspectMapArchive } from '../src/packages/map-archive.js';
-import { withMovementConfirmation } from './desktop-player-browser-audit.mjs';
+import { withoutMovementDialog } from './desktop-player-browser-audit.mjs';
 import { placeActors } from './p8-cases.mjs';
 
 export const riverDigest=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -79,7 +79,7 @@ export async function verifyRiverWorld(client,reference) {
   assert.deepEqual(initial,{id:reference.id,version:reference.version,featureCount:reference.features,
     lights:reference.lights,tokens:0,events:0});
   await placeActors(view,[[8.5,40.5]],{id:'river-visitor',floorId:'L4-1'});
-  const visit=await withMovementConfirmation(client,()=>view.invoke(async a=>{
+  const visit=await withoutMovementDialog(client,()=>view.invoke(async a=>{
     const scene=()=>a.world.getActiveScene(),sceneId=scene().id;
     const id=a.tokens.list()[0].id;
     const command=(type,payload)=>a.world.performOperations([{type,payload:{sceneId,...payload}}]);

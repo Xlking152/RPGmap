@@ -168,7 +168,10 @@ const MANAGEMENT_ROOT = path.resolve(process.env.RPGMAP_DATA_DIR || process.env.
 const MANAGED = Boolean(process.env.RPGMAP_DATA_DIR);
 const MANAGER_SECRET = String(process.env.RPGMAP_MANAGER_SECRET || '');
 const mapPackages = await new MapPackageStore({ root: path.join(MANAGEMENT_ROOT, 'packages', 'maps') }).initialize({ allowDamaged: MANAGED });
+const shipped = process.env.RPGMAP_VERIFY_BUNDLED==='1'
+  ? JSON.parse(await readFile(path.join(ROOT,'VERSION.json'),'utf8')) : null;
 const bundledMaps = createBundledMapManager({
+  expected:shipped ? shipped.bundledMaps??null : undefined,
   bundledDir: process.env.RPGMAP_BUNDLED_MAPS_DIR || '',
   stateFile: path.join(MANAGEMENT_ROOT, 'config', 'bundled-content.json'),
   mapPackages,
@@ -2459,7 +2462,9 @@ async function handleManagementRequest(req, res, url) {
         backups: backups.filter(item => item.record.worldId === entry.id).map(({ record }) => ({ id: record.id, createdAt: record.createdAt, reason: record.reason,
           accessCount: Array.isArray(record.access?.users) ? record.access.users.length : null })) });
     }
-    sendJson(res, 200, { maps: mapPackages.list(), unavailableMaps:mapPackages.unavailable(), bundledMaps: await bundledMaps.listStatus(), rulesets, unavailableRulesets, worlds, unreadableBackups,
+    sendJson(res, 200, { maps: mapPackages.list().map(m=>
+      shipped && (m.id==='lanzhou-region'||shipped.retiredMaps?.includes(m.fingerprint))
+        ? {...m,compatibilityOnly:true}:m), unavailableMaps:mapPackages.unavailable(), bundledMaps: await bundledMaps.listStatus(), rulesets, unavailableRulesets, worlds, unreadableBackups,
       activeWorldId: recoveryOnly ? null : managedWorlds.activeId(), connection: managementConnection() });
     return true;
   }

@@ -22,10 +22,10 @@ function sceneFiles(files,extra=new Map()) {
   };
 }
 
-export async function openMap(id,{root=projectRoot,library,studio=true,pack='default'}={}) {
+export async function openMap(id,{root=projectRoot,library,sourceCommit,readSource,studio=true,pack='default'}={}) {
   library??=await openLibrary(root,{studio,pack});
   const dir=resolve(root,'maps/studio',slug(id));
-  const read=name=>localFile(dir,name);
+  const read=readSource??(name=>localFile(dir,name));
   const json=async name=>JSON.parse(await read(name));
   const spec=await json('map.json');
   if (spec.id!==id || spec.schema!==1) throw Error('工程编号或格式不一致');
@@ -119,10 +119,11 @@ export async function openMap(id,{root=projectRoot,library,studio=true,pack='def
     return {spec,designs,async assemble(version,edits) {
       const base=await layout('');
       base.data.version=version;
+      if (studio && spec.arrival && !version.startsWith('0.3.')) base.data.spawnPoints.unshift(spec.arrival);
       const plans=spec.plans.map(k=>edits.get(k)??designs.get(k));
       const built=await assembleCity({...base,assets:new Map(files)},plans,spec.lanes,studio);
       if (studio) built.svg=await finishLandscape(built.data,built.svg,built.assets,library,{city:true,room:true});
-      return buildMapArchive(built);
+      return buildMapArchive({...built,metadata:{sourceCommit}});
     }};
   }
   if (spec.type!=='region') throw Error('未知地图工程类型');
@@ -156,7 +157,7 @@ export async function buildMap(id,options={}) {
   const version=options.version??(options.studio===false?spec.version:spec.edition);
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('请指定三段式地图版本');
   const parts=compile&&await compile(version,edits);
-  const bytes=parts ? buildMapArchive(parts) : await assemble(version,edits);
+  const bytes=parts ? buildMapArchive({...parts,metadata:{...parts.metadata,sourceCommit:options.sourceCommit}}) : await assemble(version,edits);
   const archive=spec.type==='region'?inspectRegionBundleArchive(bytes):inspectMapArchive(bytes);
   if (archive.manifest.id!==id||archive.manifest.version!==version) throw Error('导出地图标识不符');
   if (version===spec.version && archive.fingerprint!==spec.fingerprint ||

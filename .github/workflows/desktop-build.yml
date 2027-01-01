@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, develop/v4.0.0]
   push:
-    branches: [main, v4.5.5, v4.6.0]
+    branches: [main, v4.5.1, v4.5.5, v4.6.0]
   workflow_dispatch:
     inputs:
       repair_run:
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   reject-invalid-dispatch:
-    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/v4.5.5' && github.ref != 'refs/heads/v4.6.0'
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/v4.5.1' && github.ref != 'refs/heads/v4.5.5' && github.ref != 'refs/heads/v4.6.0'
     runs-on: ubuntu-latest
     steps:
       - run: exit 1
@@ -31,7 +31,7 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref != 'refs/heads/main' && !contains(github.event.head_commit.message, '[stage-candidate]')) ||
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.head_ref == 'v4.5.5' || github.head_ref == 'v4.6.0'))
+      (github.head_ref == 'v4.5.1' || github.head_ref == 'v4.5.5' || github.head_ref == 'v4.6.0'))
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -87,10 +87,10 @@ jobs:
 
   desktop-build:
     if: >-
-      ((github.ref == 'refs/heads/v4.5.5' || github.ref == 'refs/heads/v4.6.0') &&
+      ((github.ref == 'refs/heads/v4.5.1' || github.ref == 'refs/heads/v4.5.5' || github.ref == 'refs/heads/v4.6.0') &&
       (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[stage-candidate]')))) ||
       (github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository ||
-      (github.head_ref != 'v4.5.5' && github.head_ref != 'v4.6.0')))
+      (github.head_ref != 'v4.5.1' && github.head_ref != 'v4.5.5' && github.head_ref != 'v4.6.0')))
     runs-on: windows-latest
     outputs:
       inn_sha256: ${{ steps.editor.outputs.inn_sha256 }}
@@ -191,6 +191,8 @@ jobs:
         run: |
           $evidence = 'artifact/desktop-smoke/evidence'
           $report = Get-Content -Raw -LiteralPath "$evidence/desktop-smoke.json" | ConvertFrom-Json
+          $studio = @($report.findings | Where-Object { $_.passed -and $_.studio } | ForEach-Object { $_.studio })
+          if ($studio.Count -ne 8) { throw 'Missing installed map measurements.' }
           $checks = @($report.findings | Where-Object { $_.editorDriverSha256 })
           if ($report.outcome -ne 'passed' -or $checks.Count -ne 1 -or !$checks[0].passed -or
               $checks[0].editor.externalRequests -ne 0 -or $checks[0].unchangedWorldFiles -lt 1 -or
@@ -211,7 +213,7 @@ jobs:
               !$exports[0].riverInn.fingerprint) { throw 'Missing standalone inn or incorrect export hash.' }
           "inn_sha256=$hash" >> $env:GITHUB_OUTPUT
           "inn_fingerprint=$($exports[0].riverInn.fingerprint)" >> $env:GITHUB_OUTPUT
-          @{ commit=$env:GITHUB_SHA; installerSha256=$report.installerSha256; audit=$checks[0]; export=$exports[0] } |
+          @{ commit=$env:GITHUB_SHA; installerSha256=$report.installerSha256; audit=$checks[0]; export=$exports[0]; studio=$studio } |
             ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8 -LiteralPath "$evidence/desktop-editor.json"
       - name: Keep the editor report separate from the release files
         if: github.base_ref != 'develop/v4.0.0'

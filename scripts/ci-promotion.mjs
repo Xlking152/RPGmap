@@ -6,7 +6,7 @@ import { verifyTestedInstaller } from './release-run.mjs';
 import { verifyDesktopRelease } from './desktop-release.mjs';
 
 const workflow = '.github/workflows/desktop-build.yml';
-const branches = ['v4.5.5', 'v4.6.0'];
+const branches = ['v4.5.1', 'v4.5.5', 'v4.6.0'];
 const upgrades = ['3.7.0','3.8.0','3.8.1','3.8.2','4.0.0','4.0.1','4.1.0','4.2.0','4.2.1','4.2.2','4.3.0','4.4.0','4.4.1','4.5.0'];
 const requireProof = (value, label) => { if (!value) throw Error('Candidate evidence rejected: ' + label); };
 const positive = value => Number.isSafeInteger(value) && value > 0;
@@ -87,6 +87,7 @@ export function verifySourcePlan(plan, run, build) {
 }
 
 export function promotionRecord(run, receipt, mcp, version, installerHash, previous) {
+  requireProof(run.head_branch==='v'+version,'candidate branch/version');
   const hash = verifyTestedInstaller(mcp, receipt, version, run.head_sha);
   requireProof(hash === installerHash, 'installer bytes');
   const record = { run: run.id, attempt: run.run_attempt, source: run.head_branch, commit: run.head_sha,
@@ -107,6 +108,7 @@ if (import.meta.main) {
   const version = json('package.json').version;
   const response = api('workflows/desktop-build.yml/runs?head_sha=' + commit + '&per_page=100');
   const run = selectCandidate(response.workflow_runs, commit, repo);
+  requireProof(run.head_branch==='v'+version,'release branch/version');
   const jobs = effectiveJobs(run);
   verifyGates(run, jobs);
   const buildAttempt = jobs.find(j => j.name === 'desktop-build').attempt;

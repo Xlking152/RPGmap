@@ -33,7 +33,7 @@ export function computeContinuousVisibility({ source, map, occluders, lights, ig
   const radius = Math.max(Number(source.preciseGroundRangeMeters ?? source.preciseRangeMeters ?? source.rangeMeters) || 0,
     Number(source.vagueGroundRangeMeters ?? source.vagueRangeMeters ?? source.rangeMeters) || 0) / scale;
   const projection = projectVisionOcclusion({ source: { ...source, allowHostExemption: true }, radiusUnits: radius,
-    occluders: ignoresOcclusion || source.lineOfSightEnabled === false ? [] : occluders, metersPerUnit: scale });
+    includeStructures:true, occluders: ignoresOcclusion || source.lineOfSightEnabled === false ? [] : occluders, metersPerUnit: scale });
   const ambient = source.lighting || 'normal', senses = source.senses || {};
   let mode = 'normal';
   if (ambient === 'normal' || (senses.lowLightVision && (ambient === 'dim' || senses.darkvision))) mode = 'all';

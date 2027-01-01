@@ -170,16 +170,13 @@ export async function sampleOwnedProcessMemory(pids) {
 
 // Only the owned audit target, only during one prevalidated movement.
 // Reject unexpected dialogs instead of accepting a different operation.
-export async function withMovementConfirmation(client, move) {
-  const url = await client.evaluate('location.href');
+export async function withoutMovementDialog(client, move) {
   const responses = [];
   let failure;
-  const stop = client.on((method, params) => {
+  const stop = client.on(method => {
     if (method !== 'Page.javascriptDialogOpening') return;
-    const accept = !responses.length && params.url === url && params.type === 'confirm'
-      && params.message === '确认开始长程移动？途中遇阻或开战时全队停止。';
-    if (!accept) failure = new Error('Unexpected dialog during audit movement');
-    responses.push(client.call('Page.handleJavaScriptDialog', {accept}).catch(error=>{failure=error;}));
+    failure = new Error('Unexpected dialog during audit movement');
+    responses.push(client.call('Page.handleJavaScriptDialog', {accept:false}).catch(error=>{failure=error;}));
   });
   try {
     const result = await move();

@@ -202,7 +202,15 @@ try {
   }
   Assert-FixtureHashes $fixtureHashes
   Assert-Acceptance $true "Actual $previousApplicationVersion to $currentApplicationVersion installer upgrade preserves World, WAL, Player permissions, packages and catalogue bytes before the new runtime opens"
-  Invoke-BrowserAcceptance $program $ExpectedSourceCommit @('--reuse-data', '--exercise-input', '--verify-upgrade-fixture', '--screenshots')
+  $upgradeArguments = @('--reuse-data', '--exercise-input', '--verify-upgrade-fixture', '--screenshots')
+  $verifyStudio = $currentApplicationVersion -eq '4.5.1' -and $previousApplicationVersion -in @('4.4.1','4.5.0')
+  if ($verifyStudio) { $upgradeArguments += '--verify-studio' }
+  Invoke-BrowserAcceptance $program $ExpectedSourceCommit $upgradeArguments
+  if ($verifyStudio) {
+    $report = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $evidenceDirectory 'desktop-upgraded-smoke.json') | ConvertFrom-Json
+    $studio = @($report.findings | Where-Object { $_.passed -and $_.studio } | ForEach-Object { $_.studio })
+    if ($studio.Count -ne 8) { throw 'Missing installed world results' }
+  }
   Assert-PackageHashes $fixturePackageHashes "Upgraded $currentApplicationVersion runtime changed or removed an existing UserData package"
   Assert-Acceptance $true "$currentApplicationVersion runtime preserves existing UserData/packages bytes after startup and restart"
   $recoveredUsers = (Get-Content -LiteralPath $fixtureUsersFile -Raw -Encoding UTF8 | ConvertFrom-Json).users
@@ -255,7 +263,8 @@ try {
       comparedPackageFiles = $fixturePackageHashes.Count
       checks = @($findings | ForEach-Object { @{ test = $_.test; passed = $_.passed } })
     }
-    $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidenceDirectory 'upgrade-summary.json') -Encoding UTF8
+    if ($studio) { $summary.studio = $studio }
+    $summary | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $evidenceDirectory 'upgrade-summary.json') -Encoding UTF8
     @{ outcome = $(if ($completed) { 'passed' } else { 'failed' }); at = [DateTime]::UtcNow.ToString('o');
       expectedSourceCommit = $ExpectedSourceCommit; version = $currentApplicationVersion; previousVersion = $previousApplicationVersion; installer = $Installer; installerSha256 = $ExpectedInstallerSha256.ToLowerInvariant();
       previousSourceCommit = $PreviousSourceCommit; previousInstallerSha256 = $PreviousInstallerSha256.ToLowerInvariant();

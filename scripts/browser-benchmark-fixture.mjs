@@ -46,12 +46,23 @@ export function createRawBrowserBenchmarkFixture(definitions, tokenCount = 500) 
 }
 
 export function createBrowserBenchmarkFixture({ mapPackage, ruleset, definitions, tokenCount = 500 } = {}) {
-  if (mapPackage?.id !== 'northern-song-lanzhou-1104' || mapPackage?.version !== '1.2.0'
+  const city=mapPackage?.id==='m7-layout-capital'&&mapPackage.version==='0.4.0';
+  if (!city && (mapPackage?.id !== 'northern-song-lanzhou-1104' || mapPackage?.version !== '1.2.0')
     || ruleset?.id !== 'infinite-horror' || ruleset?.version !== '1.1.0') {
-    throw new Error('Browser benchmark fixture requires the actual Lanzhou 1.2.0 map and Infinite Horror 1.1.0 Ruleset');
+    throw new Error('Browser benchmark fixture requires the continuous city or the historical Lanzhou 1.2.0 map and Infinite Horror 1.1.0 Ruleset');
   }
   if (!Number.isInteger(tokenCount) || tokenCount < 1 || tokenCount > 500) throw new Error('Invalid browser benchmark Token count');
   const state = createRawBrowserBenchmarkFixture(definitions, tokenCount), rawWorld = state.preferences.worldV2;
+  if(city) {
+    const scene=rawWorld.scenes[0];
+    scene.id=rawWorld.activeSceneId='scene-'+mapPackage.id;
+    scene.mapPackage={id:state.mapId=mapPackage.id,version:state.mapVersion=mapPackage.version};
+    for(const [index,t] of scene.tokens.entries()) {
+      t.x=2900.25+index%25*3;
+      t.y=2501.25+Math.floor(index/25)*4.5;
+    }
+    state.preferences.entitySystem.tokens=structuredClone(scene.tokens);
+  }
   // Actor normalization supplies these document timestamps. Pin them before
   // normalizing so separate browser reads cannot invent different defaults.
   rawWorld.actors = rawWorld.actors.map(actor => ({ ...actor,

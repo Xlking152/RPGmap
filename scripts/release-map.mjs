@@ -166,6 +166,9 @@ export const LANZHOU_REGION = Object.freeze({
   fingerprint: 'e4008e5648cb2568e71e02bb039c086db87c6eec5e73d2adb687474589bae552',
 });
 
+import { STUDIO_MAPS } from './studio-catalogue.mjs';
+export { STUDIO_MAPS };
+
 // 4.2.2 updates only the inn. The earlier catalogue must remain reproducible.
 function usesV4Maps(version) {
   return ['4.0.0', '4.0.1', '4.4.0', '4.4.1', '4.5.0'].includes(version) || /^4\.[123]\.(0|[1-9]\d*)$/.test(version);
@@ -173,6 +176,7 @@ function usesV4Maps(version) {
 
 export function releaseMapFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
+  if (baseVersion === '4.5.1') return STUDIO_MAPS[0];
   if (['3.8.0', '3.8.1', '3.8.2'].includes(baseVersion) || usesV4Maps(baseVersion)) return LANZHOU_REGION;
   const version = maps.get(baseVersion);
   if (!version) throw new Error('未登记此应用版本的正式地图');
@@ -190,6 +194,7 @@ export function releaseMapFor(appVersion) {
 export function releaseMapsFor(appVersion) {
   const baseVersion = String(appVersion).replace(/-rc\.\d+$/, '');
   const primary = releaseMapFor(appVersion);
+  if (baseVersion === '4.5.1') return STUDIO_MAPS;
   const scenarios = ['4.4.1', '4.5.0'].includes(baseVersion) ? STANDARD_BUNDLED_MAPS
     : baseVersion === '4.4.0' || baseVersion.startsWith('4.3.')
     || (baseVersion.startsWith('4.2.') && Number(baseVersion.split('.')[2]) >= 2)

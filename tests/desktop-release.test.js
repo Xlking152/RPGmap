@@ -174,7 +174,7 @@ test('4.0 through 4.5 select known map catalogues, and unsupported versions fail
   assert.deepEqual(releaseFiles('4.5.0'), ['README.md', 'RPGmap-Setup-4.5.0.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.4.0'), ['README.md', 'RPGmap-Setup-4.4.0.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.3.0'), ['README.md', 'RPGmap-Setup-4.3.0.exe', 'SHA256SUMS.txt']);
-  for (const version of ['4.2.00', '4.2.0-preview', '4.3.00', '4.4.00', '4.4.2', '4.5.1', '4.5.5']) assert.throws(() => releaseMapsFor(version));
+  for (const version of ['4.2.00', '4.2.0-preview', '4.3.00', '4.4.00', '4.4.2', '4.5.2', '4.5.5']) assert.throws(() => releaseMapsFor(version));
   assert.deepEqual(releaseFiles('4.2.1'), ['README.md', 'RPGmap-Setup-4.2.1.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.2.0'), ['README.md', 'RPGmap-Setup-4.2.0.exe', 'SHA256SUMS.txt']);
   assert.deepEqual(releaseFiles('4.0.1'), ['README.md', 'RPGmap-Setup-4.0.1.exe', 'SHA256SUMS.txt']);

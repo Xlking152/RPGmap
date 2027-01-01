@@ -20,7 +20,7 @@ test('explicit candidates and untrusted pull requests build the Windows desktop 
   assert.doesNotMatch(workflow, /RPGmap-Preview-|path: artifact\/desktop\/win-unpacked\//);
   assert.match(workflow, /Test the development branch unpacked application[\s\S]*--packaged/);
   assert.match(workflow, /windows-upgrade:\s+if: github.base_ref != 'develop\/v4\.0\.0'/);
-  assert.match(workflow, /push:\s*\n\s*branches: \[main, v4\.5\.5, v4\.6\.0\]/);
+  assert.match(workflow, /push:\s*\n\s*branches: \[main, v4\.5\.1, v4\.5\.5, v4\.6\.0\]/);
   const [routes, candidate] = workflow.split('\n  desktop-build:');
   assert.match(routes, /workflow_dispatch:[\s\S]*?repair_run:/);
   assert.match(routes, /node scripts\/ci-impact\.mjs daily/);

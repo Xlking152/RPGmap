@@ -1,10 +1,10 @@
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readFile, realpath } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, readFile, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { discoverDevelopmentMaps, developmentDir, town } from './development-maps.mjs';
+import { discoverDevelopmentMaps, developmentDir, town, townSource } from './development-maps.mjs';
 import { MapPackageStore } from '../deployment/local-server/package-store.mjs';
 import { createBundledMapManager } from '../deployment/local-server/bundled-maps.mjs';
 import { prepareMapPackage } from '../src/map-package/contract.js';
@@ -43,28 +43,30 @@ export async function preview(dir = developmentDir) {
         const map=prepareMapPackage({...scene.data,svg:scene.svg});
         const refs=new Set([...scene.svg.matchAll(/\bhref=["']([^"']+)["']/g)].map(m=>m[1]).filter(x=>!x.startsWith('#')));
         for (const file of refs) assert(inspected.files.get(file)?.length, spec.id+' '+file);
-        const interactions=[];
+        const interactions=[],state=createInitialState(map);
         for (const feature of map.features.filter(f=>f.interaction)) {
-          const state=createInitialState(map);
           const old=!!getFeatureInteractionState(state,feature).open;
           const saved=JSON.parse(JSON.stringify(setFeatureOpenState(state,feature.id,!old)));
           assert.equal(getFeatureInteractionState(saved,feature).open,!old,feature.id);
           interactions.push(feature.id);
         }
         const spawn=map.spawnPoints?.[0];
-        if (spawn && (spec!==town || scene.sceneKey==='capital')) {
+        if (spawn) {
           const walk=walkingTest(map);
           const pawn={...spawn,id:'pawn',actorId:'hero',placement:'map',diameterMeters:1,floorId:spawn.floorId??map.floors?.[0]?.id??'L4-1'};
           const state={id:'probe',tokens:[pawn],featureStates:{},sceneEvents:[],fields:[]};
-          assert([[1,0],[0,1],[-1,0],[0,-1]].some(([x,y])=>walk(state,pawn,[spawn.x+x,spawn.y+y],true).valid),spec.id+' '+spawn.id);
+          const step=map.gridSnap==='cell'?map.gridSizeMeters/map.metersPerUnit:1;
+          assert([[1,0],[0,1],[-1,0],[0,-1]].some(([x,y])=>walk(state,pawn,[spawn.x+x*step,spawn.y+y*step],true).valid),spec.id+' '+spawn.id);
         }
         checked.push({scene:scene.sceneKey??spec.id, role:scene.role,refs:[...refs],features:map.features.length,interactions,spawn:spawn?.id});
       }
       maps.push({...spec,sha256,assets:[...inspected.files.keys()].filter(p=>p.startsWith('assets/')),checked});
     }
     const loaded=performance.now();
+    // Independent compatibility audit, never placed among the eight new packages.
+    await writeFile(path.join(isolated,town.filename),(await townSource()).bytes);
     const file=path.join(isolated,'routes.json');
-    execFileSync(process.execPath,['scripts/lanzhou-city/check.mjs',dir,file,'--studio'],{cwd:root});
+    execFileSync(process.execPath,['scripts/lanzhou-city/check.mjs',isolated,file,'--studio'],{cwd:root});
     const routes=JSON.parse(await readFile(file));
     // Pin all route, ownership, traffic and return values of the eight-map baseline.
     assert.equal(createHash('sha256').update(JSON.stringify(routes)).digest('hex'),

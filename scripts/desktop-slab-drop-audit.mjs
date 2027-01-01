@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { snapMovementPoint } from '../src/movement/snap.js';
-import { withMovementConfirmation, approvedIdentity, ChromePlayer, chromeExecutable } from './desktop-player-browser-audit.mjs';
+import { withoutMovementDialog, approvedIdentity, ChromePlayer, chromeExecutable } from './desktop-player-browser-audit.mjs';
 
 const mapId = 'frontier-tavern-inn';
 const tokenId = 'slab-scout';
@@ -130,7 +130,7 @@ async function dragScout(browser,eventually,evidenceRoot,captureScreenshots) {
   assert.deepEqual(snapMovementPoint(final.world,1),blast.origin);
   await mouse('mouseMoved',final.x,final.y,1);
   await delay(80);
-  const evidence=await withMovementConfirmation(browser,async()=>{
+  const evidence=await withoutMovementDialog(browser,async()=>{
     await mouse('mouseReleased',final.x,final.y,0);
     return wait(eventually,()=>browser.evaluate('window.slabDropEvidence.committed && window.slabDropEvidence'));
   });

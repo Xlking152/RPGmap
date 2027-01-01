@@ -1,3 +1,4 @@
+import {STUDIO_MAPS} from './studio-catalogue.mjs';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -31,26 +32,19 @@ export function benchmarkPackagePaths(packageRoot) {
   return { runtimeRelative, runtimeDirectory, serverPath: path.join(runtimeDirectory, 'server.mjs'), appDirectory: path.join(packageRoot, 'app') };
 }
 
-export async function installBrowserBenchmarkMap(root, mapDir, { archivePath = process.env.RPGMAP_BENCHMARK_MAP_PACKAGE } = {}) {
+export async function installBrowserBenchmarkMap(root, mapDir, { packageRoot=path.join(root,'artifact/desktop-stage/resources'), archivePath = process.env.RPGMAP_BENCHMARK_MAP_PACKAGE } = {}) {
   const version = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version;
-  const candidates = archivePath ? [path.resolve(archivePath)] : [
-    path.join(root, 'artifact', 'content-packages', '北宋兰州城-1.2.0.rpgmap'),
-    path.join(root, 'release', `RPGmap-v${version}`, 'Lanzhou-1.2.0.rpgmap'),
-    path.join(root, 'artifact', `RPGmap-v${version}-验收`, '北宋兰州城-1.2.0.rpgmap'),
-    path.join(root, 'release', `RPGmap-v${version}-验收`, '北宋兰州城-1.2.0.rpgmap'),
-    path.join(root, 'artifact', 'content-packages', '北宋兰州城-1.1.5.rpgmap'),
-    path.join(root, 'release', `RPGmap-v${version}`, 'Lanzhou-1.1.5.rpgmap'),
-    path.join(root, 'artifact', `RPGmap-v${version}-验收`, '北宋兰州城-1.1.5.rpgmap'),
-    path.join(root, 'release', `RPGmap-v${version}-验收`, '北宋兰州城-1.1.5.rpgmap'),
-  ];
-  const source = candidates.find(candidate => existsSync(candidate));
-  if (!source) throw new Error('浏览器性能基准需要正式导出的兰州 .rpgmap；请先导出地图，或设置 RPGMAP_BENCHMARK_MAP_PACKAGE。');
+  const legacy=version==='3.2.0';
+  const city=STUDIO_MAPS[0];
+  const source=archivePath?path.resolve(archivePath):legacy
+    ? path.join(root,'artifact/content-packages/北宋兰州城-1.2.0.rpgmap')
+    : path.join(packageRoot,'bundled-maps',city.filename);
   const bytes = await readFile(source);
   const store = await new MapPackageStore({ root: path.join(mapDir, 'packages', 'maps') }).initialize();
   const installed = await store.install(bytes);
-  if (installed.id !== 'northern-song-lanzhou-1104' || !['1.1.5', '1.2.0'].includes(installed.version)) {
-    throw new Error('浏览器性能基准要求兰州地图 northern-song-lanzhou-1104@1.2.0 (或兼容 1.1.5)。');
-  }
+  if(legacy ? installed.id!=='northern-song-lanzhou-1104'||installed.version!=='1.2.0'
+    : installed.id!==city.id||installed.version!==city.version||installed.fingerprint!==city.fingerprint)
+    throw Error('性能基准地图与目标版本不匹配 '+installed.id+'@'+installed.version);
   return { path: source, id: installed.id, version: installed.version, fingerprint: installed.fingerprint,
     sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
 }

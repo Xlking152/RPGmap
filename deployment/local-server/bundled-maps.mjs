@@ -68,7 +68,7 @@ async function scanBundledMaps(bundledDir) {
 /**
  * 管理安装包自带的参考地图：首次启动自动 seed、卸载后不回流、支持按需一键重装。
  */
-export function createBundledMapManager({ bundledDir = '', stateFile, mapPackages, logger = console } = {}) {
+export function createBundledMapManager({ bundledDir = '', expected, stateFile, mapPackages, logger = console } = {}) {
   if (!stateFile) throw new TypeError('createBundledMapManager requires stateFile');
   if (!mapPackages) throw new TypeError('createBundledMapManager requires mapPackages');
   const resolvedDir = bundledDir ? path.resolve(bundledDir) : '';
@@ -76,7 +76,14 @@ export function createBundledMapManager({ bundledDir = '', stateFile, mapPackage
   let cachedBundled = null;
 
   async function loadBundled() {
-    if (cachedBundled === null) cachedBundled = await scanBundledMaps(resolvedDir);
+    if (cachedBundled === null) {
+      const actual=await scanBundledMaps(resolvedDir);
+      if(expected!==undefined && (!Array.isArray(expected) || !expected.length ||
+        actual.length!==expected.length || new Set(expected.map(e=>e.id)).size!==expected.length ||
+        !expected.every(item=>actual.some(row=>['id','version','fingerprint','filename'].every(key=>row[key]===item[key])))))
+        fail('bundled_content_mismatch','内置地图缺失、版本或指纹不符，请修复安装。');
+      cachedBundled=actual;
+    }
     return cachedBundled;
   }
 

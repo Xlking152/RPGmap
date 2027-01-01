@@ -1,8 +1,9 @@
 // Keep this calculation self-contained so it can run inside the browser's CDP
 // evaluation and be exercised by the deterministic scheduler test.
-export function browserBenchmarkMovementTarget(token, tokenIndex) {
-  const x = 2900 + (tokenIndex % 25) * 2;
-  const baseY = 2500 + Math.floor(tokenIndex / 25) * 2;
+export function browserBenchmarkMovementTarget(token, tokenIndex,city=false) {
+  const step=city?1.5:0.5;
+  const x = city ? 2900.25+tokenIndex%25*3 : 2900 + (tokenIndex % 25) * 2;
+  const baseY = city ? 2501.25+Math.floor(tokenIndex/25)*4.5 : 2500 + Math.floor(tokenIndex / 25) * 2;
   const currentX = Number(token?.x);
   const currentY = Number(token?.y);
   if (token?.placement !== 'map' || !Number.isFinite(currentX) || !Number.isFinite(currentY)
@@ -10,9 +11,9 @@ export function browserBenchmarkMovementTarget(token, tokenIndex) {
     throw new Error(`Benchmark Token ${tokenIndex} is missing or outside its expected route`);
   }
   const atBase = Math.abs(currentY - baseY) <= 1e-6;
-  const atOffset = Math.abs(currentY - (baseY + 0.5)) <= 1e-6;
+  const atOffset = Math.abs(currentY - (baseY + step)) <= 1e-6;
   if (!atBase && !atOffset) throw new Error(`Benchmark Token ${tokenIndex} is outside its expected route`);
-  return { x, y: atBase ? baseY + 0.5 : baseY };
+  return { x, y: atBase ? baseY + step : baseY };
 }
 
 // Use the same conditional route command as drag/WASD. Absolute token.move
@@ -24,7 +25,7 @@ export async function browserBenchmarkMoveToken(api, tokenIndex,
   const tokenId = `browser-token-${tokenIndex}`;
   try {
     const before = api.tokens.get(tokenId);
-    const target = targetForToken(before, tokenIndex);
+    const target = targetForToken(before, tokenIndex, api.mapPackage?.id==='m7-layout-capital');
     if (Number(before.x) === target.x && Number(before.y) === target.y) {
       throw new Error('Benchmark target must differ from the current Token position');
     }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { withMovementConfirmation, approvedIdentity, ChromePlayer, chromeExecutable, movePlayerBrowserProbe } from './desktop-player-browser-audit.mjs';
+import { withoutMovementDialog, approvedIdentity, ChromePlayer, chromeExecutable, movePlayerBrowserProbe } from './desktop-player-browser-audit.mjs';
 
 // Run against a fresh bundled World. Each Chrome process gets an independent temporary profile.
 export async function runAffiliationAudit({ gm, eventually, freePort, catalogue, evidenceRoot,
@@ -24,11 +24,11 @@ export async function runAffiliationAudit({ gm, eventually, freePort, catalogue,
       follows: token.followOnTransition, mode: token.effects?.find(e => e.visionShare)?.visionShare.mode || 'off',
       control: api.multiplayer.canControlToken(id), rendered: !!document.querySelector('[data-token-id="' + id + '"]') } : null;
   }, id);
-  const ready = (client, sceneKey) => eventually(() => game(client, (api, sceneKey, id) => {
+  const ready = (client, mapId) => eventually(() => game(client, (api, mapId, id) => {
     const status = api?.multiplayer?.getStatus();
     return status?.connected && !status.resuming && !status.applyingRemote && !status.pendingOperationCount
-      && api.world.getActiveScene()?.sceneKey === sceneKey && api.multiplayer.canControlToken(id);
-  }, sceneKey, tokenId), { timeoutMs: 25000 });
+      && api.world.getActiveScene()?.mapPackage?.id === mapId && api.multiplayer.canControlToken(id);
+  }, mapId, tokenId), { timeoutMs: 25000 });
   let stage = 'initialization';
   try {
     for (const name of ['Owner A', 'Owner B']) {
@@ -41,16 +41,16 @@ export async function runAffiliationAudit({ gm, eventually, freePort, catalogue,
       await game(browser, (api, options) => api.multiplayer.connect(options), {
         name, requestedRole: 'player', joinCode: catalog.connection.joinCode, playerKey: identity.playerKey,
       });
-      await ready(browser, 'overview');
+      await ready(browser, 'm7-layout-capital');
       assert.equal(await game(browser, api => api.multiplayer.getStatus().session.userId), identity.userId);
     }
     const [owner, peer] = players;
     const clients = [gm, ...players];
-    stage = 'portal to south market';
-    await game(gm, (api, id) => api.portals.use('portal-to-south-market', { tokenIds: [id] }), tokenId)
-      .catch(error => { if (!/context|navigated/i.test(error.message)) throw error; });
-    await Promise.all(clients.map(client => ready(client, 'district-hub')));
-    findings.push({ test: 'two approved Chrome owners followed the GM to the south market', passed: true });
+    stage = 'verify continuous city';
+    await Promise.all(clients.map(client => ready(client, 'm7-layout-capital')));
+    const scenes = await Promise.all(clients.map(c=>game(c,api=>api.world.getActiveScene().id)));
+    assert.equal(new Set(scenes).size,1);
+    findings.push({test:'two approved Chrome owners share the continuous city with the GM',passed:true,scenes});
     for (const client of [owner, gm]) {
       const role = client === gm ? 'gm' : 'player';
       stage = role + ' open panel';
@@ -119,11 +119,11 @@ export async function runAffiliationAudit({ gm, eventually, freePort, catalogue,
           // The authoritative fog projection can arrive after the Token.
           const target = await eventually(() => game(owner, (api, id) => {
             const t = api.tokens.get(id);
-            return [[1,0],[0,1],[-1,0],[0,-1]].map(([dx,dy]) => ({ x:t.x+dx, y:t.y+dy }))
+            return [[1,0],[0,1],[-1,0],[0,-1]].map(([dx,dy]) => ({ x:t.x+dx*api.mapPackage.gridSizeMeters, y:t.y+dy*api.mapPackage.gridSizeMeters }))
               .find(point => api.movementFast.inspectTokenMove(id, point).valid);
           }, id), { timeoutMs: 10000 });
           assert.ok(target, 'no legal light movement');
-          const move = await withMovementConfirmation(owner, () => game(owner, movePlayerBrowserProbe, id, target));
+          const move = await withoutMovementDialog(owner, () => game(owner, movePlayerBrowserProbe, id, target));
           assert.equal(move.committed, true, JSON.stringify(move));
           assert.deepEqual(move.to, target);
           await eventually(async () => {
@@ -143,6 +143,9 @@ export async function runAffiliationAudit({ gm, eventually, freePort, catalogue,
         findings.push({ test: 'form, permissions, durable sync and dismissal', role, type, mode, follows, passed: true });
       }
     }
+    stage='player visibility on the street';
+    const { checkSight }=await import('./desktop-sight-audit.mjs');
+    await checkSight({game,owner,gm,tokenId,findings});
     for (const browser of players) assert.deepEqual(browser.exceptions, []);
   } catch (error) {
     findings.push({ test: stage, passed: false, error: error.message.slice(0, 500) });

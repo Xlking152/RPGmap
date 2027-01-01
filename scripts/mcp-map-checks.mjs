@@ -1,3 +1,9 @@
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {root,withScratch} from './mcp-test-runtime.mjs';
+import {buildRegionBundleFromDir} from './build-region-bundle.mjs';
+import {LANZHOU_REGION} from './release-map.mjs';
 import assert from 'node:assert/strict';
 import { verifyBundledCatalogue } from './desktop-map-selection.mjs';
 import { createWizard, exerciseRules } from './mcp-pf1e-checks.mjs';
@@ -18,19 +24,19 @@ export async function exerciseMaps(ctx) {
     assert.equal(result.restartRequired, true);
     assert.equal((await start()).activeWorldId, id);
   };
-  let tavern, city, overview, actorId;
+  let tavern, capital, city, overview, actorId;
   await step('隔离创建酒馆与兰州两个 PF1e 世界', async () => {
     const c = await start();
     assert.equal(c.worlds.length, 0);
-    if (packaged) verifyBundledCatalogue(c, version, true);
+    verifyBundledCatalogue(c, version, true);
     stats.maps = c.maps.length;
     const create = id => manage('worlds', {
       name: 'MCP 验收 ' + id, ruleset: ref(c.rulesets.find(r => r.id === 'pf1e')),
       mapPackage: ref(c.maps.find(m => m.id === id)),
     });
     tavern = await create('frontier-tavern-inn');
-    city = await create('lanzhou-region');
-    assert.notEqual(tavern.id, city.id);
+    capital = await create('m7-layout-capital');
+    assert.notEqual(tavern.id, capital.id);
     await activate(tavern.id);
   });
   await step('HTTP、Stdio 握手、工具分组与访问权限', () => discover(false));
@@ -44,6 +50,31 @@ export async function exerciseMaps(ctx) {
       assert.equal((await map()).doors.find(d => d.featureId === door.featureId).open, open);
     }
   });
+  await step('实城原地开门进屋，保持同一场景与坐标',async()=>{
+    await activate(capital.id);
+    const view=await map();
+    assert.equal(view.scene.mapPackage.id,'m7-layout-capital');
+    assert.deepEqual([view.scene.width,view.scene.height,view.scenes.length],[6000,5000,1]);
+    const actorId=await createWizard(ctx);
+    await call('spawn_token',{tokenId,actorId,...xy(view.spawnPoints[0])});
+    const route={tokenId,waypoints:[{x:3399.75,y:2403.75}]};
+    assert.equal((await call('preview_move_path',route)).reachable,false);
+    await call('use_door',{featureId:'residence-17-gate',action:'open'});
+    assert.equal((await call('preview_move_path',route)).reachable,true);
+    await call('move_token',route);
+    assert.deepEqual(await position(),route.waypoints[0]);
+    assert.equal((await map()).sceneId,view.sceneId);
+  });
+  await step('另导历史区域包，仅用于跨场景兼容回归',async()=>withScratch(tmpdir(),'rpgmap-region-',async outDir=>{
+    const assetIndex=JSON.parse(await readFile(join(root,'素材库/资源索引.json')));
+    const file=await buildRegionBundleFromDir(join(root,'maps/lanzhou-region'),{outDir,assetIndex});
+    assert.equal(file.fingerprint,LANZHOU_REGION.fingerprint);
+    await manage('maps',await readFile(file.archivePath));
+    const c=await manage('catalog');
+    const match=c.maps.find(m=>m.fingerprint===file.fingerprint);
+    assert.ok(match);
+    city=await manage('worlds',{name:'历史兼容',ruleset:ref(c.rulesets.find(r=>r.id==='pf1e')),mapPackage:ref(match)});
+  }));
   await step('切换世界，建卡、升级、落子并验证角色绑定', async () => {
     await activate(city.id);
     overview = await map({}, 'stdio');

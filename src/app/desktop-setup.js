@@ -157,7 +157,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
   function optionSelect(items, { placeholder = '请选择', required = true } = {}) {
     const select = element('select', { ...(required ? { required: true } : {}) });
     select.append(element('option', { value: '', text: placeholder }));
-    items.forEach((item, index) => select.append(element('option', { value: index, text: `${displayName(item)}${item.version ? ` · ${item.version}` : ''}` })));
+    items.forEach((item, index) => select.append(element('option', { value: index, dataset: { reference: referenceLabel(item) }, text: `${displayName(item)}${item.version ? ` · ${item.version}` : ''}` })));
     return select;
   }
 
@@ -241,7 +241,7 @@ export async function startDesktopSetup({ container = document.getElementById('a
     if (openDialog) return;
     // Only retire the exact parent in new worlds. Existing saves, custom
     // versions and the package manager still use the complete catalogue.
-    const maps = (catalog.maps || []).filter(m => !(catalog.bundledMaps || []).some(b =>
+    const maps = (catalog.maps || []).filter(m => !m.compatibilityOnly && m.id!=='lanzhou-region' && !(catalog.bundledMaps || []).some(b =>
       b.installed && b.id === m.id && b.replaces && b.replaces === m.fingerprint));
     const rulesets = catalog.rulesets || [], priorFocus = document.activeElement;
     const name = element('input', { type: 'text', maxlength: 80, required: true, placeholder: '世界名称', 'aria-label': 'World 名称', autocomplete: 'off' });

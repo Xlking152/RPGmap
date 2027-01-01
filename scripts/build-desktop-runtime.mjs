@@ -1,5 +1,5 @@
 import { buildRulesetPackage } from './build-ruleset.mjs';
-import { sceneRecipes } from './map-import.mjs';
+import { desktopRecipes } from './map-studio/desktop-recipes.mjs';
 import { collectEditorMaterials } from '../deployment/local-server/map-materials.mjs';
 import { ruleBoundary } from './rule-boundary.mjs';
 import { developmentRules } from '../src/ruleset/source-defaults.js';
@@ -41,7 +41,6 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   await rm(stage, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
   await mkdir(path.join(stage, 'resources', 'server'), { recursive: true });
-  await writeFile(path.join(stage,'resources','server','scene-recipes.json'),JSON.stringify(await sceneRecipes({bundled:true})));
   await writeFile(path.join(stage, 'resources', 'server', 'editor-materials.json'),
     JSON.stringify(await collectEditorMaterials(root)), 'utf8');
   await mkdir(path.join(stage, 'application', 'desktop'), { recursive: true });
@@ -112,7 +111,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
     for (const entry of bundledMaps) {
       const exportedBytes = await readFile(path.join(exportTemp, entry.localized));
       const inspected = entry.kind === 'region-bundle' ? inspectRegionBundleArchive(exportedBytes) : inspectMapArchive(exportedBytes);
-      if (entry.id === primaryBundledMap.id && entry.kind !== 'region-bundle') {
+      if (entry.id === 'northern-song-lanzhou-1104') {
         const preset = resolveLanzhouExportPreset(entry.version);
         verifyLanzhouExportReceipt(inspected, preset);
       } else if (inspected.manifest.id !== entry.id || inspected.manifest.version !== entry.version || inspected.fingerprint !== entry.fingerprint) {
@@ -129,6 +128,7 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
   for (const filename of ['main.cjs', 'preload.cjs', 'runtime-paths.cjs']) {
     await cp(path.join(root, 'desktop', filename), path.join(stage, 'application', 'desktop', filename));
   }
+  await writeFile(path.join(stage,'resources','server','scene-recipes.json'),JSON.stringify(await desktopRecipes(bundledMapsDir)));
   const commit = head;
   if (!/^[a-f0-9]{40}$/i.test(commit)) throw new Error('发布清单需要完整的源提交。');
   const status = (await execFileAsync('git', ['status', '--porcelain'], { cwd: root })).stdout;
@@ -136,7 +136,8 @@ export async function buildDesktopRuntime({ stageRoot = path.join(root, 'artifac
     app: 'RPGmap', version: pkg.version, releaseTag: `v${pkg.version}`, commit: commit.toLowerCase(),
     sourceDirty: Boolean(status.trim()), sourceStatusHash: sha256(Buffer.from(status)),
     worldSchema: 4, operationSchema: 4, statusSchema: 4, accessSchema: 4, occlusionSchema: 1,
-    mapArchiveFormat: 1, ruleArchives:distribution, serverMode: 'multiplayer', platform: 'windows-x64',
+    mapArchiveFormat: 1, bundledMaps, ruleArchives:distribution, serverMode: 'multiplayer', platform: 'windows-x64',
+    retiredMaps: [...new Set(['4.4.0','4.4.1'].flatMap(v=>releaseMapsFor(v).map(m=>m.fingerprint)))],
     launcherMode: 'electron-v3', storageMode: 'per-user-world-catalog', defaultPort: development ? 0 : 30000,
     ...(development && { channel: 'development' }),
     node: process.version, electron: pkg.devDependencies.electron, electronBuilder: pkg.devDependencies['electron-builder'],

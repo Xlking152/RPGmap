@@ -75,6 +75,18 @@ export function withTestWorld(resources, run) {
 }
 
 async function runServer(dir, resources, run) {
+  const bundled=path.join(resources||dir,'bundled-maps');
+  if(!resources) {
+    const {mkdir}=await import('node:fs/promises');
+    const {buildMap}=await import('./map-studio/build.mjs');
+    const {developmentMaps,verifyIdentity}=await import('./development-maps.mjs');
+    await mkdir(bundled);
+    for(const spec of developmentMaps){
+      const {archive,bytes}=await buildMap(spec.id);
+      verifyIdentity(spec,archive);
+      await writeFile(path.join(bundled,spec.filename),bytes);
+    }
+  }
   const serverPath = resources ? path.join(resources, 'server/server.mjs') : path.join(root, 'deployment/local-server/server.mjs');
   const stdioPath = path.join(resources || root, 'mcp/src/stdio.mjs');
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
@@ -88,7 +100,7 @@ async function runServer(dir, resources, run) {
     RPGMAP_MCP_ALLOW_LOOPBACK: '0',
     RPGMAP_PUBLIC_DIR: resources ? path.join(resources, 'app') : path.join(dir, 'public'),
     ...(!resources && { RPGMAP_BUNDLED_COMPENDIUM_DIR: path.join(root, 'packs') }),
-    RPGMAP_BUNDLED_MAPS_DIR: path.join(resources || path.join(root, 'resources'), 'bundled-maps'),
+    RPGMAP_BUNDLED_MAPS_DIR: bundled,
   };
   let server, origin, bridge, lines, sequence = 0;
   async function stop() {
@@ -123,8 +135,8 @@ async function runServer(dir, resources, run) {
     return fetch(origin + route, {
       redirect: 'error', signal: AbortSignal.timeout(20000),
       method: data === undefined ? 'GET' : 'POST',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify(data),
+      headers: { 'Content-Type': Buffer.isBuffer(data)?'application/octet-stream':'application/json', ...headers },
+      body: Buffer.isBuffer(data)?data:JSON.stringify(data),
     });
   }
   async function manage(route, data) {

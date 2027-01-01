@@ -80,10 +80,9 @@ const isDesktop34OrLater = project.name === 'rpgmap' && Boolean(versionMatch)
   && (Number(versionMatch[1]) > 3 || (Number(versionMatch[1]) === 3 && Number(versionMatch[2]) >= 4));
 const hasRuleCards = project.name === 'rpgmap' && Boolean(versionMatch)
   && (Number(versionMatch[1]) > 4 || (Number(versionMatch[1]) === 4 && Number(versionMatch[2]) >= 1));
-// Keep historical release budgets. The 4.5 development tree still uses
-// the 4.4.1 installer manifest until release packaging is authorized.
+// Preserve the stage-one client budget across the map delivery patch.
 // 945 kB includes the editor, grid rendering and validated passage actions.
-const stageOne = project.name==='rpgmap' && (project.version==='4.5.0' ||
+const stageOne = project.name==='rpgmap' && (['4.5.0','4.5.1'].includes(project.version) ||
   (project.version==='4.4.1' && project.developmentVersion==='4.5.0'));
 const limits = Object.freeze({
   initialJsGzip: isDesktop33OrLater ? 15000 : 11726,

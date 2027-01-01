@@ -1,3 +1,4 @@
+import {STUDIO_MAPS} from '../release-map.mjs';
 import {parseArgs} from 'node:util';
 import {mkdir,readFile,stat,writeFile,realpath} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
@@ -11,8 +12,7 @@ const {values:v}=parseArgs({options:{pack:{type:'string'},map:{type:'string'},al
 if (!v.out||!!v.map===!!v.all||(v.all&&(v.apply||v.version))||(v.part&&!v.apply))
   throw Error('指定 --map 编号 或 --all，并用 --out 指定新目录。手改请用 --apply 工程 [--part 区块] --version 新版本。');
 const library=await openLibrary(undefined,{pack:v.pack});
-const ids=v.all?['ancient-ruins-camp','cave-entrance-dungeon','forest-ambush-bridge','frontier-tavern-inn',
-  'harbor-warehouse','mountain-pass-fort','underground-temple','lanzhou-region','m7-layout-capital']:[slug(v.map)];
+const ids=v.all?STUDIO_MAPS.map(m=>m.id):[slug(v.map)];
 const out=resolve(v.out);
 const edits=new Map();
 if (v.apply) {

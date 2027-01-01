@@ -1,3 +1,4 @@
+import { calibratedGrid, gridCenter } from '../src/engine/tactical-grid.js';
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
 import { createReadStream } from 'node:fs';
@@ -14,7 +15,7 @@ import { OriginWebSocket } from './desktop-origin-websocket.mjs';
 import { createWorldWal, worldWalChecksum } from '../deployment/local-server/world-wal.mjs';
 import { applyWorldOperationPatch } from '../src/world/operations.js';
 import { runDesktopSceneLifecycleAudit, validateSceneLifecycleOptions } from './desktop-scene-lifecycle-audit.mjs';
-import { withMovementConfirmation, createDesktopPlayerBrowserAudit, validatePlayerBrowserOptions } from './desktop-player-browser-audit.mjs';
+import { withoutMovementDialog, createDesktopPlayerBrowserAudit, validatePlayerBrowserOptions } from './desktop-player-browser-audit.mjs';
 import { expectedUpgradeFixture, selectInstalledMap, upgradeFixtureState, verifyBundledCatalogue } from './desktop-map-selection.mjs';
 import { checkEditorImport, desktopAuditProfile, prepareStreetSample, runDesktopEditorAudit, verifyEditorSession } from './desktop-editor-audit.mjs';
 
@@ -252,13 +253,13 @@ async function sourceInventory(directory, prefix = '') {
   return files;
 }
 
-async function establishMapToken(actorId, tokenId, name) {
+async function establishMapToken(actorId, tokenId, name, ruleset = infiniteHorrorRuleset) {
   await eventually(() => debuggerClient.evaluate(`Boolean(document.querySelector('#app')?.rpgMapApp?.multiplayer?.getStatus()?.connected)`));
-  const actor = createDefaultActor({ id: actorId, name, ruleset: infiniteHorrorRuleset });
+  const actor = createDefaultActor({ id: actorId, name, ruleset });
   return debuggerClient.evaluate(`(async () => {
     const api = document.querySelector('#app').rpgMapApp;
     const actor = ${JSON.stringify(actor)};
-    const preferred = ${affiliationAudit} ? {x:18,y:12} : {x:Math.floor(Math.min(700, api.mapPackage.width / 4) / 10) * 10 + .5, y:Math.floor(Math.min(450, api.mapPackage.height / 4) / 10) * 10 + .5};
+    const preferred = api.mapPackage.id==='m7-layout-capital' ? {x:3399.75,y:2409.75} : ${affiliationAudit} ? {x:18,y:12} : {x:Math.floor(Math.min(700, api.mapPackage.width / 4) / 10) * 10 + .5, y:Math.floor(Math.min(450, api.mapPackage.height / 4) / 10) * 10 + .5};
     const candidates = [preferred];
     for(let ring=1;ring<=12;ring++) for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
       candidates.push({x:preferred.x+dx*ring*25,y:preferred.y+dy*ring*25});
@@ -342,9 +343,14 @@ async function checkMapInput(worldId, historical = null) {
   await eventually(() => debuggerClient.evaluate(`Boolean([...document.querySelectorAll('.token-v2-tooltip')].find(node => node.textContent.includes(${JSON.stringify(label)}) && node.getBoundingClientRect().width > 0))`));
   const metersPerPixel = await debuggerClient.evaluate(`(${movementMetersPerPixel.toString()})(document.querySelector('#app').rpgMapApp.map, document.querySelector('#app').rpgMapApp.mapPackage)`);
   const movementStep = recommendedMovementStep({ metersPerPixel });
+  const grid = calibratedGrid(await debuggerClient.evaluate(`(() => {
+    const m=document.querySelector('#app').rpgMapApp.mapPackage;
+    return m.gridSnap==='cell'?{gridMode:m.gridMode,gridSizeMeters:m.gridSizeMeters,gridRotationDeg:m.gridRotationDeg,gridOrigin:m.gridOrigin,metersPerUnit:m.metersPerUnit}:null;
+  })()`));
+  const snap = point => grid ? gridCenter(point,grid) : snapMovementPoint(point,movementStep);
   const routeCandidates = [30, 15, 10, 5].flatMap(distance => [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]].map(([dx,dy]) => {
     const destination = { x: start.x + dx * distance, y: start.y + dy * distance };
-    return { destination, expectedDestination: snapMovementPoint(destination, movementStep) };
+    return { destination, expectedDestination: snap(destination) };
   })).filter(route => route.expectedDestination.x !== start.x || route.expectedDestination.y !== start.y);
   const fixture = await debuggerClient.evaluate(`(() => {
     const api=document.querySelector('#app').rpgMapApp, routes=${JSON.stringify(routeCandidates)};
@@ -419,7 +425,7 @@ async function checkMapInput(worldId, historical = null) {
     const world=api.map.containerPointToLatLng([point.x,point.y]);
     return {x:box.x+point.x,y:box.y+point.y,world:{x:world.lng,y:api.mapPackage.height-world.lat},geometry:window.__desktopSmokeGeometry()};
   })()`);
-  assert.deepEqual(snapMovementPoint(finalPointer.world, movementStep), expectedDestination, 'the final pointer must map to the independently prevalidated World target');
+  assert.deepEqual(snap(finalPointer.world), expectedDestination, 'the final pointer must map to the independently prevalidated World target');
   await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: finalPointer.x, y: finalPointer.y, button: 'left', buttons: 1 });
   await delay(80);
   assert.equal(await debuggerClient.evaluate("window.__foregroundLost === false && document.hasFocus() && document.visibilityState === 'visible'"),
@@ -427,7 +433,7 @@ async function checkMapInput(worldId, historical = null) {
   findings.push({ test: 'Visible focused zoom and token drag up to release', passed: true });
   await debuggerClient.call('Page.enable');
   try {
-    await withMovementConfirmation(debuggerClient, async () => {
+    await withoutMovementDialog(debuggerClient, async () => {
       await debuggerClient.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: finalPointer.x, y: finalPointer.y, button: 'left', buttons: 0, clickCount: 1 });
       return eventually(() => debuggerClient.evaluate(`(() => {const token=document.querySelector('#app').rpgMapApp.tokens.get('${tokenId}');return token?.x===${expectedDestination.x} && token?.y===${expectedDestination.y};})()`));
     });
@@ -853,7 +859,7 @@ try {
         captureScreenshots, durableWorld: () => sceneAuditDurableWorld(worldId) });
     } else if (affiliationAudit) {
       const { runAffiliationAudit } = await import('./desktop-affiliation-audit.mjs');
-      await establishMapToken('desktop-smoke-actor', 'desktop-smoke-token', '城南坊市玩家');
+      await establishMapToken('desktop-smoke-actor', 'desktop-smoke-token', '兰州民居玩家');
       await runAffiliationAudit({ gm: debuggerClient, eventually, freePort, catalogue, evidenceRoot, findings,
         captureScreenshots, durableWorld: () => sceneAuditDurableWorld(worldId) });
     } else if (!reuseData || exerciseExistingInput) {
@@ -936,7 +942,7 @@ try {
   await closeDesktop(verifyBundledLifecycle ? undefined : installer);
   findings.push({ test: 'normal exit closes main process and server HTTP listener', passed: true });
   await launch();
-  const recovered = await catalogue();
+  let recovered = await catalogue();
   assert.equal(recovered.maps.length, sceneLifecycleAudit ? lifecycleResult.expectedMapCount : expectedMapCount);
   if (hasBundledMaps) verifyBundledCatalogue(recovered, buildSource.version, false);
   if (worldId) assert.equal(recovered.activeWorldId, worldId);
@@ -951,6 +957,12 @@ try {
     findings.push({ test: 'dismissed affiliations and synthetic actors stay absent on restart', passed: true });
   }
   findings.push({ test: 'process restart preserves imported package and active World', passed: true });
+  if (buildSource.version==='4.5.1' && (riverExport || argumentsByName.has('--verify-studio'))) {
+    const {auditStudio}=await import('./desktop-studio-audit.mjs');
+    await auditStudio({client:()=>debuggerClient,launch,closeDesktop,catalogue,eventually,clickSetupButton,
+      establishMapToken,bundledMapsDir,original:recovered.activeWorldId,findings});
+    recovered=await catalogue();
+  }
   if (editorAudit) {
     assert.ok(recovered.activeWorldId, 'Offline editor isolation needs a live upgrade fixture');
     const downloads = path.join(dataRoot, 'editor-files');

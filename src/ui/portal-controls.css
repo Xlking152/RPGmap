@@ -1,11 +1,6 @@
 .rpgmap-portal-icon-host { background:transparent; border:0; overflow:visible; }
-.rpgmap-portal-anchor {
-  position:absolute; left:-4px; top:-4px; width:8px; height:8px;
-  border-radius:50%; background:#65d3c1; border:1px solid #102f33;
-  box-shadow:0 0 0 2px #e3faf4b0; pointer-events:none;
-}
 .rpgmap-portal-marker,.rpgmap-window-capsule-group {
-  position:absolute; left:0; top:0; transform:translate(-50%,var(--portal-offset-y,24px));
+  position:absolute; left:0; top:0; transform:translate(-50%,-50%);
   white-space:nowrap; padding:0; border-radius:7px; background:#281c13a8; color:#fff0d3;
   border:1px solid #f5d3a24d; box-shadow:0 1px 3px #20160f55;
   font:600 12px/1.2 "Microsoft YaHei",system-ui,sans-serif;
@@ -22,6 +17,8 @@
 .rpgmap-portal-icon-host :is(summary,button):focus-visible { outline:2px solid white; outline-offset:2px; }
 .rpgmap-portal-icon-host :is(button,summary):is(:hover,:focus-visible) { background:#176b63; color:white; }
 .rpgmap-portal-icon-host:is(:hover,:focus-within,:has(details[open])) { z-index:20000!important; }
+.rpgmap-portal-icon-host[data-nearest] { z-index:20001!important; }
+.rpgmap-portal-icon-host:has(details[open]) { z-index:20002!important; }
 .rpgmap-window-capsule-group .window-actions,
 :is(.rpgmap-portal-icon-host :is(button,summary),.feature-map-control):is(:focus-visible,[data-held])::after {
   position:absolute; top:var(--below,100%); left:calc(50% + var(--inset,0px)); transform:translateX(-50%);

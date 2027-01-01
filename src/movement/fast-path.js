@@ -193,12 +193,9 @@ export function createMovementFastPathSystem() {
           let result;
           const hosted=api.multiplayer?.getStatus?.()?.connected;
           if (hosted && longRoute && method==='drag' && !verticalAction &&
-              readRuntimeState(api).preferences?.combatSystem?.combat?.state!=='active' &&
-              typeof globalThis.confirm==='function') {
+              readRuntimeState(api).preferences?.combatSystem?.combat?.state!=='active') {
             if (steps.reduce((n,s)=>n+s,0)>64)
               return failure('invalid_move_path','长程分段超过 64 个节点，请缩短路线');
-            if (!exploring && !globalThis.confirm('确认开始长程移动？途中遇阻或开战时全队停止。'))
-              return failure('movement_cancelled','已取消长程移动');
             const id=String(api.multiplayer.getStatus().revision)+'-'+globalThis.crypto.randomUUID();
             let origins=expectedOrigins;
             const points=waypoints.flatMap((point,i)=>{

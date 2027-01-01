@@ -1,3 +1,4 @@
+import {currentStage} from './current-stage.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -21,9 +22,6 @@ if (process.platform !== 'win32') throw new Error('Browser performance benchmark
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const packageJson = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-const packageRoot = path.resolve(process.env.RPGMAP_BENCHMARK_PACKAGE
-  || path.join(root, 'artifact', 'desktop-stage', 'resources'));
-const packagePaths = benchmarkPackagePaths(packageRoot);
 const browserName = String(process.env.RPGMAP_BENCHMARK_BROWSER || 'chrome').toLowerCase();
 const headless = process.env.RPGMAP_BROWSER_BENCHMARK_HEADLESS === '1';
 const phaseSeconds = Math.max(5, Number(process.env.RPGMAP_BROWSER_BENCHMARK_SECONDS) || 60);
@@ -39,6 +37,9 @@ if (profileSessionIndex !== null && (!Number.isInteger(profileSessionIndex)
   throw new Error('Diagnostic profile session index is invalid');
 }
 if (shouldAssert && profileSessionIndex !== null) throw new Error('Diagnostic profiles cannot be used for acceptance');
+const packageRoot = await currentStage(process.env.RPGMAP_BENCHMARK_PACKAGE
+  || path.join(root, 'artifact', 'desktop-stage', 'resources'));
+const packagePaths = benchmarkPackagePaths(packageRoot);
 const WAIT_MS = 60_000;
 const SETUP_WAIT_MS = 20_000;
 const CDP_WAIT_MS = Math.max(10_000, Number(process.env.RPGMAP_BROWSER_BENCHMARK_CDP_TIMEOUT_MS) || 60_000);
@@ -115,7 +116,7 @@ class JsonSocket {
 
 async function launchServer({ port, mapDir }) {
   const mapImportStartedAt = performance.now();
-  const mapPackage = await installBrowserBenchmarkMap(root, mapDir);
+  const mapPackage = await installBrowserBenchmarkMap(root, mapDir,{packageRoot});
   const mapImportMs = performance.now() - mapImportStartedAt;
   const startedAt = performance.now();
   const child = spawn(process.execPath, [packagePaths.serverPath], {
@@ -422,7 +423,8 @@ try {
     await gm.evaluate(`(() => {
       const api = document.querySelector('#app').rpgMapApp;
       const world = api.world.get();
-      const scene = world.scenes.find(item => item.id === 'scene-northern-song-lanzhou-1104');
+      const scene = world.scenes.find(item => item.id === world.activeSceneId);
+      if(scene.mapPackage.id!==api.mapPackage.id||api.mapPackage.id!=='m7-layout-capital'||api.mapPackage.version!=='0.4.0'||!api.mapPackage.svg.includes('/api/packages/maps/m7-layout-capital/0.4.0/files/')) throw Error('Unexpected benchmark map or missing assets');
       const operations = (${browserBenchmarkPhaseOperations.toString()})(scene, ${TOKEN_COUNT}, '${lighting}');
       return api.world.performOperations(operations, { source: 'benchmark:${name}' });
     })()`);
@@ -497,7 +499,7 @@ try {
     }
     const sceneMetrics = await gm.evaluate(`(() => {
       const world = document.querySelector('#app').rpgMapApp.world.get();
-      const scene = world.scenes.find(item => item.id === 'scene-northern-song-lanzhou-1104');
+      const scene = world.scenes.find(item => item.id === world.activeSceneId);
       return { lighting: scene?.settings?.lighting || 'normal', lineOfSightEnabled: scene?.settings?.lineOfSightEnabled === true,
         enabledTokenLights: (scene?.tokens || []).filter(token => token.light?.enabled === true).length };
     })()`);

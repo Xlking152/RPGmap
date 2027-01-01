@@ -122,6 +122,9 @@ export function createVisionFogSystem() {
       const explorationCanvas = createCanvas('exploration-cache');
       explorationCanvas.style.display = 'none';
       const perceptionCanvas = createCanvas('perception');
+      // This mask travels with the map. Zooming out or panning exposes
+      // pixels beyond its old viewport until the next complete paint.
+      perceptionCanvas.style.boxShadow = '0 0 0 3200vmax ' + FOG_PALETTE.unexplored;
       const finish = createFogFinish(api.map.getContainer());
       const canvases = [explorationCanvas, perceptionCanvas];
       let localSourceTokenId = null;
@@ -864,7 +867,14 @@ export function createVisionFogSystem() {
       };
       api.map.on?.('move zoom resize viewreset', scheduleViewportRender);
       const animateViewport = event => { animatedZoom = { center: event.center, zoom: event.zoom }; positionCanvases(); };
-      const finishViewport = () => { animatedZoom = null; scheduleViewportRender(); };
+      // Leaflet can snap directly to a new scale within the current frame.
+      // The SVG is already at its destination. A deferred draw would expose
+      // the previous sight opening over different terrain for one paint.
+      const finishViewport = () => {
+        animatedZoom = null;
+        explorationDirty = true;
+        flushScheduledRender();
+      };
       api.map.on?.('zoomanim', animateViewport);
       api.map.on?.('zoomend', finishViewport);
       render();

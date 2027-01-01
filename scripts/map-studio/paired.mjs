@@ -1,14 +1,14 @@
 import {availablePacks} from './library.mjs';
 import {openMap} from './build.mjs';
 import {buildMapArchive,inspectMapArchive} from '../../src/packages/map-archive.js';
-import {STANDARD_BUNDLED_MAPS} from '../release-map.mjs';
+import {STUDIO_MAPS} from '../studio-catalogue.mjs';
 
 // The server accepts catalogue IDs, never project paths or arbitrary recipe names.
-export async function editorRecipe(id,digest) {
-  if (!STANDARD_BUNDLED_MAPS.some(s=>s.id===id)) throw Error('未找到匹配的内置场景，请核对工程编号。');
-  let current=await openMap(id);
-  if(digest!==current.base.project.sourceDigest)for(const pack of Object.keys(await availablePacks())) {
-    const alt=await openMap(id,{pack});
+export async function editorRecipe(id,digest,open=openMap) {
+  if (!STUDIO_MAPS.slice(1).some(s=>s.id===id)) throw Error('未找到匹配的内置场景，请核对工程编号。');
+  let current=await open(id);
+  if(open===openMap && digest!==current.base.project.sourceDigest)for(const pack of Object.keys(await availablePacks())) {
+    const alt=await open(id,{pack});
     if(alt.base.project.sourceDigest===digest){current=alt;break;}
   }
   if (digest===current.base.project.sourceDigest) {
@@ -24,7 +24,7 @@ export async function editorRecipe(id,digest) {
       return {built,spec:base.spec,edit:{source:built.source},base};
     }};
   }
-  const {base,compile,index}=await openMap(id,{studio:false});
+  const {base,compile,index}=await open(id,{studio:false});
   const original=inspectMapArchive(buildMapArchive(await compile(base.project.version,new Map([[id,base.project]]))));
   return {spec:base.spec,source:base.source,index,original};
 }

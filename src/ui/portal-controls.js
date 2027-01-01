@@ -62,6 +62,26 @@ export function createPortalControlsSystem() {
         pane.style.zIndex = '645';
       }
       guardMapPress(pane);
+      // Close openings can share a hit box at reduced scale. Prefer the
+      // nearest authorized anchor without moving it or closing an open menu.
+      let nearest;
+      const pick = event => {
+        if (event.buttons || event.target.closest?.('details[open]')) return;
+        let best, distance=Infinity;
+        for (const el of doc.elementsFromPoint?.(event.clientX,event.clientY)||[]) {
+          if (!el.classList.contains('rpgmap-portal-icon-host') && !el.matches('summary,.rpgmap-portal-marker')) continue;
+          const marker=el.closest('.rpgmap-portal-icon-host');
+          if (!marker || !pane.contains(marker)) continue;
+          const rect=marker.getBoundingClientRect();
+          const d=(rect.x-event.clientX)**2+(rect.y-event.clientY)**2;
+          if (d<distance) { distance=d; best=marker; }
+        }
+        if (nearest===best) return;
+        nearest?.removeAttribute('data-nearest');
+        best?.setAttribute('data-nearest','');
+        nearest=best;
+      };
+      pane.addEventListener?.('pointermove',pick);
       const layer = L.layerGroup([], { pane: 'portalPane' }).addTo(api.map);
       const host = api.map.getContainer().parentElement || doc.body;
       const pinWrap = doc.createElement('div');
@@ -176,30 +196,11 @@ export function createPortalControlsSystem() {
           ambientMode:resolveSceneAmbientMode(activeScene), metersPerUnit:scale,
         }));
         const operate = (type, payload, source) => api.world.performOperations([{ type, payload: { sceneId, ...payload } }], { source });
-        // Keep both the actor and visible targets free for selection. Prefer
-        // the nearest unoccupied slot on either side before stacking labels.
-        let occupied, size;
-        const offsetFor = (point, expandable) => {
-          if (point.x < 0 || point.y < 0 || point.x > size.x || point.y > size.y) return '';
-          occupied ??= available.filter(t => !t.hidden).map(t => ({
-            ...api.map.latLngToContainerPoint(worldToLatLng(t, api.mapPackage.height)), halfWidth: 32, halfHeight: 48,
-          }));
-          // Reserve space for a window's choices or fall confirmation too.
-          const halfWidth = expandable ? 64 : 16, side = halfWidth + 40;
-          for (let row = 0; row < 12; row++) {
-            for (const [dx, dy] of [[0,38], [-side,0], [side,0], [0,-38]]) {
-              const x = Math.max(halfWidth, Math.min(size.x - halfWidth, point.x + dx));
-              const y = point.y + dy + (dy > 0 ? 1 : -1) * row * 35;
-              if (y < 16 || y > size.y - 16) continue;
-              const below=y > size.y - 62 ? -36 : 34;
-              const cy=expandable ? y+below/2 : y, halfHeight=expandable ? 36 : 17;
-              if (occupied.some(b => Math.abs(x - b.x) < halfWidth + b.halfWidth
-                && Math.abs(cy - b.y) < halfHeight + b.halfHeight)) continue;
-              occupied.push({ x, y:cy, halfWidth, halfHeight });
-              return `left:${x - point.x}px;--portal-offset-y:${y - 16 - point.y}px;--inset:${Math.max(68 - x, Math.min(0, size.x - 68 - x))}px;--below:${below}px`;
-            }
-          }
-          return '';
+        // The target never leaves the opening. Only its expanded choices avoid the viewport edge.
+        let size;
+        const menuStyle = p => {
+          const inset=Math.max(68-p.x,Math.min(0,size.x-68-p.x));
+          return `--inset:${inset}px;--below:${p.y>size.y-62?-36:34}px`;
         };
         // Panning does not change permissions, actions or door state. Keep
         // Leaflet's markers, including an open menu, while their anchors stay
@@ -207,7 +208,6 @@ export function createPortalControlsSystem() {
         const anchors = [];
         layout = () => {
           size = api.map.getSize();
-          occupied = null;
           for (const row of anchors) {
             const p = api.map.latLngToContainerPoint(row.lat);
             if (p.x < -72 || p.y < -72 || p.x > size.x + 72 || p.y > size.y + 72) {
@@ -218,7 +218,7 @@ export function createPortalControlsSystem() {
               }
               continue;
             }
-            const style = offsetFor(p, row.landing);
+            const style = row.landing ? menuStyle(p) : '';
             if (!row.node) mount(row, style);
             else if (row.style !== style) row.node.lastElementChild.setAttribute('style', style);
             row.style = style;
@@ -230,7 +230,7 @@ export function createPortalControlsSystem() {
         function mount(row, style) {
           const {key, lat, content, execute, landing, via} = row;
           const node = row.node = doc.createElement('div');
-          node.innerHTML = `<span class="rpgmap-portal-anchor" aria-hidden="true"></span>` + content(`style="${style}"`);
+          node.innerHTML = content(`style="${style}"`);
           // Keep the native button/summary as the sole keyboard target. Stop
           // Leaflet marker clicks, map dragging and the underlying token click.
           node.onpointerdown = node.onmousedown = node.ontouchstart = e => e.stopPropagation();
@@ -432,6 +432,7 @@ export function createPortalControlsSystem() {
         doc.removeEventListener('pointerdown', dismissWindows, true);
         doc.removeEventListener('focusin', dismissWindows, true);
         doc.removeEventListener('keydown', dismissWindows, true);
+        pane.removeEventListener?.('pointermove',pick);
         pinWrap.remove();
       }));
     },

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { mkdtemp, rm, realpath, writeFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { preview } from '../scripts/check-development-maps.mjs';
-import { discoverDevelopmentMaps, townSource, town, verifyIdentity } from '../scripts/development-maps.mjs';
+import { discoverDevelopmentMaps, townSource, verifyIdentity } from '../scripts/development-maps.mjs';
 import { prepareMapPackage } from '../src/map-package/contract.js';
 import { walkingTest } from '../src/map-editor/inspection.js';
 import { deriveSceneState } from '../src/engine/state.js';
@@ -44,7 +44,10 @@ test('developer catalogue: eight fresh installs, restart, doors and full city ro
     scene.featureStates[feature.id]={open:true};
     const saved=JSON.parse(JSON.stringify(scene));
     assert(pass(saved,a,b) && pass(saved,b,a) && visible(inn,saved,a,b));
-    const current=entries.at(-1);
+    const current=entries.find(m=>m.spec.id==='m7-layout-capital'),town=current.spec;
+    assert.equal(current.inspected.data.width,6000);
+    assert.equal(current.inspected.data.height,5000);
+    assert.equal(current.inspected.data.spawnPoints[0].id,'spawn_residential_lane');
     for(const change of [{id:'other'},{version:'1.4.2'},{fingerprint:'changed'}])
       assert.throws(()=>verifyIdentity({...town,...change},current.inspected),/mismatch/);
     await writeFile(join(dir,'duplicate.rpgmap'),current.bytes,{flag:'wx'});
@@ -52,7 +55,7 @@ test('developer catalogue: eight fresh installs, restart, doors and full city ro
     await unlink(join(dir,'duplicate.rpgmap'));
     await unlink(join(dir,town.filename));
     await assert.rejects(discoverDevelopmentMaps(dir),/缺失/);
-    await writeFile(join(dir,town.filename),entries[0].bytes,{flag:'wx'});
+    await writeFile(join(dir,town.filename),entries[1].bytes,{flag:'wx'});
     await assert.rejects(discoverDevelopmentMaps(dir),/id mismatch/);
   } finally {
     if(await realpath(dir)===dir) await rm(dir,{recursive:true,maxRetries:4});
