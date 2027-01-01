@@ -15,7 +15,7 @@ export async function createPackagedOfflineServer(packageRoot) {
   if (!String(build.metadata.version).startsWith('2.')) {
     packageData = await mkdtemp(path.join(tmpdir(), 'rpgmap-offline-ruins-packages-'));
     try {
-      importedMapArchive = await installBrowserBenchmarkMap(process.cwd(), packageData);
+      importedMapArchive = await installBrowserBenchmarkMap(process.cwd(), packageData, {packageRoot, historicalBuild:build.metadata.version});
       maps = await new MapPackageStore({ root: path.join(packageData, 'packages/maps') }).initialize();
     } catch (error) { await rm(packageData, { recursive: true, force: true }); throw error; }
   }

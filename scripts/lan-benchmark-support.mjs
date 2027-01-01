@@ -32,9 +32,12 @@ export function benchmarkPackagePaths(packageRoot) {
   return { runtimeRelative, runtimeDirectory, serverPath: path.join(runtimeDirectory, 'server.mjs'), appDirectory: path.join(packageRoot, 'app') };
 }
 
-export async function installBrowserBenchmarkMap(root, mapDir, { packageRoot=path.join(root,'artifact/desktop-stage/resources'), archivePath = process.env.RPGMAP_BENCHMARK_MAP_PACKAGE } = {}) {
+export async function installBrowserBenchmarkMap(root, mapDir, { packageRoot=path.join(root,'artifact/desktop-stage/resources'), historicalBuild, archivePath = process.env.RPGMAP_BENCHMARK_MAP_PACKAGE } = {}) {
   const version = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version;
-  const legacy=version==='3.2.0';
+  // The v3.0 offline reproduction uses an explicitly supplied archive, never a current stage default.
+  const ruins=historicalBuild==='3.0.0-rc.1';
+  if (ruins&&!archivePath) throw Error('Expected explicit v3 ruins fixture');
+  const legacy=version==='3.2.0'||ruins;
   const city=STUDIO_MAPS[0];
   const source=archivePath?path.resolve(archivePath):legacy
     ? path.join(root,'artifact/content-packages/北宋兰州城-1.2.0.rpgmap')
@@ -42,7 +45,7 @@ export async function installBrowserBenchmarkMap(root, mapDir, { packageRoot=pat
   const bytes = await readFile(source);
   const store = await new MapPackageStore({ root: path.join(mapDir, 'packages', 'maps') }).initialize();
   const installed = await store.install(bytes);
-  if(legacy ? installed.id!=='northern-song-lanzhou-1104'||installed.version!=='1.2.0'
+  if(legacy ? installed.id!=='northern-song-lanzhou-1104'||installed.version!==(ruins?'1.1.5':'1.2.0')
     : installed.id!==city.id||installed.version!==city.version||installed.fingerprint!==city.fingerprint)
     throw Error('性能基准地图与目标版本不匹配 '+installed.id+'@'+installed.version);
   return { path: source, id: installed.id, version: installed.version, fingerprint: installed.fingerprint,

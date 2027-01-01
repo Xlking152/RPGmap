@@ -14,7 +14,7 @@ export function artworkWindow(x, y, width, height, fullWidth, fullHeight, old) {
   return {left, top, right, bottom};
 }
 
-export function followArtwork(map, layer, svg, {width, height}, bounds, latLngBounds) {
+export function followArtwork(map, layer, svg, {width, height}, bounds, latLngBounds, onBoundary) {
   const original = svg.getAttribute?.('viewBox');
   // Custom coordinate systems and percentage-based geometry depend on
   // the original root viewport. Leave their normal SVGOverlay intact.
@@ -50,12 +50,14 @@ export function followArtwork(map, layer, svg, {width, height}, bounds, latLngBo
         display = svg.style.display;
         svg.style.display = 'none';
         outside = true;
+        onBoundary?.();
       }
       return;
     }
     if (outside) {
       svg.style.display = display;
       outside = false;
+      onBoundary?.();
     }
     const region = artworkWindow(x, y, size.x, size.y,
       width * next, height * next, next === scale ? last : null);

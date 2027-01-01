@@ -19,7 +19,7 @@ test('large world keeps the visible artwork buffered, including at the map edges
   }
 });
 
-function fixture(original, relative = false, groups = []) {
+function fixture(original, relative = false, groups = [], onBoundary) {
   const bounds = [], svg = {
     style: { overflow: 'visible' }, box: original,
     getAttribute() { return this.box; },
@@ -35,7 +35,7 @@ function fixture(original, relative = false, groups = []) {
     containerPointToLatLng() { return {lng: this.x, lat: 5000 - this.y}; },
   };
   followArtwork(map, {setBounds(b) { bounds.push(b); }}, svg,
-    {width: 6000, height: 5000}, 'full', (...args) => args);
+    {width: 6000, height: 5000}, 'full', (...args) => args, onBoundary);
   return {map, svg, bounds};
 }
 
@@ -112,4 +112,14 @@ test('the whole overlay sleeps only when the view misses the map and restores it
       assert.equal(svg.style.display, 'block');
     }
   }
+});
+
+test('dragging schedules grid refresh at each boundary crossing before moveend', () => {
+  let calls=0;
+  const {map}=fixture('0 0 6000 5000', false, [], ()=>calls++);
+  for(const x of [1,-20,-37.5,-50,-60,-37.49,0,6000,6020,5999]){
+    map.x=x;
+    map.update();
+  }
+  assert.equal(calls,4);
 });

@@ -162,6 +162,7 @@ export async function auditStudio({client,launch,closeDesktop,catalogue,eventual
     const point=await establishMapToken('studio-actor','studio-token','地图验收',pf1eRuleset);
     const row=await verifyContent(client(),bundledMapsDir,target);
     row.before=await detail(client(),id,false);
+    row.edges=await verifyEdges(client(),id);
     row.route=await exercise(client(),id);
     await restart();
     assert.equal((await catalogue()).activeWorldId,worldId);
@@ -182,4 +183,89 @@ export async function auditStudio({client,launch,closeDesktop,catalogue,eventual
   await restart();
   assert.equal((await catalogue()).activeWorldId,original);
   findings.push({test:'installed studio worlds, actual content, movement and restart',passed:true,studio:rows});
+}
+
+// Inspect the live Leaflet layers, including an unfinished pointer drag.
+// "Outside" is computed independently from the map's world extent and the camera.
+export async function verifyEdges(client,id) {
+  const run=async (fn,...args)=>call(client,fn,...args);
+  const audit=await run(async a=>{
+    const m=a.map,{width:w,height:h,id}=a.mapPackage;
+    const svg=m.getPane('basePane').querySelector('svg'),grid=m.getPane('gridPane');
+    const frame=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok())));
+    const view=async (x,y,z)=>{
+      m.setView([h-y,x],z,{animate:false});
+      await frame();
+    };
+    const check=(label,away)=>{
+      const b=m.getBounds(),v=svg.getAttribute('viewBox').split(/[ ,]+/).map(Number);
+      const [x,y,width,height]=v,r=svg.getBoundingClientRect(),style=getComputedStyle(svg);
+      const rooms=a.getSceneRenderDiagnostics().rooms;
+      const paths=grid.querySelectorAll('path').length;
+      const outside=b.getWest()>=w||b.getEast()<=0||b.getSouth()>=h||b.getNorth()<=0;
+      const state={id,label,away,outside,v,box:[r.width,r.height],display:style.display,paths,
+        rooms:[rooms?.mounted||0,rooms?.active||0,rooms?.warmed||0]};
+      const epsilon=1e-6;
+      const clipped=x>=-epsilon&&y>=-epsilon&&x+width<=w+epsilon&&y+height<=h+epsilon
+        &&x<=Math.max(0,b.getWest())+epsilon&&y<=Math.max(0,h-b.getNorth())+epsilon
+        &&x+width>=Math.min(w,b.getEast())-epsilon&&y+height>=Math.min(h,h-b.getSouth())-epsilon;
+      if(away!==outside || (away ? (style.display!=='none'||r.width||r.height||paths||state.rooms.some(Boolean))
+         : (!paths||!r.width||!r.height||style.overflow!=='hidden'||!clipped||
+            Math.abs(width*2**m.getZoom()-r.width)>1.1||Math.abs(height*2**m.getZoom()-r.height)>1.1)))
+        throw Error('Map boundary '+JSON.stringify(state));
+      return state;
+    };
+    const scene=()=>JSON.stringify([a.world.getActiveScene(),a.tokens.list().map(t=>[t.id,t.x,t.y,t.floorId])]);
+    const start=m.getCenter(),z=m.getZoom(),initial=scene();
+    const anchor=id==='m7-layout-capital'?[3172,2825]:[w/2,h/2];
+    await view(...anchor,5);
+    const before=check('start',false);
+    if(id==='m7-layout-capital'&&!before.rooms[0])throw Error('Expected mounted rooms');
+    const rows=[];
+    for (const i of [-1,0,1]) for (const j of [-1,0,1]) {
+      if (!i&&!j) continue;
+      const size=m.getSize(),x=(1+i)*w/2,y=(1+j)*h/2;
+      await view(x+i*(size.x/2+48)/32,y+j*(size.y/2+48)/32,5);
+      check('outside '+[i,j],true);
+      await view(x,y,5);
+      const back=check('return '+[i,j],false);
+      rows.push([i,j,...back.v,back.paths]);
+    }
+    await view(-m.getSize().x*5,h/2,-3);
+    check('overview outside',true);
+    await view(...anchor,5);
+    const after=check('restored',false);
+    if(scene()!==initial||before.rooms.join()!==after.rooms.join())throw Error('Re-entry changed state '+JSON.stringify({before,after}));
+    return {rows,rooms:after.rooms,start,z};
+  });
+  if(id==='m7-layout-capital'||id==='frontier-tavern-inn'){
+    const [x,y]=await run(async a=>{
+      const m=a.map,b=m.getContainer().getBoundingClientRect();
+      m.setView([a.mapPackage.height/2,(56-b.width/2)/32],5,{animate:false});
+      await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok())));
+      if(!m.getPane('gridPane').querySelector('path'))throw Error('No grid before drag');
+      const x=Math.floor(b.left+b.width/2),y=Math.floor(b.top+b.height/2);
+      if(!m.dragging.enabled()||!m.getContainer().contains(document.elementFromPoint(x,y)))throw Error('Drag blocked '+a.getTool()+' '+document.elementFromPoint(x,y)?.outerHTML.slice(0,100));
+      return [x,y];
+    });
+    const mouse=(type,offset,buttons)=>client.call('Input.dispatchMouseEvent',
+      {type,x:x+offset,y,button:'left',buttons,clickCount:type==='mouseMoved'?0:1});
+    await mouse('mouseMoved',0,0);
+    const space=type=>client.call('Input.dispatchKeyEvent',{type,code:'Space',key:' ',windowsVirtualKeyCode:32});
+    await space('keyDown');
+    try{
+      await mouse('mousePressed',0,1);
+      await mouse('mouseMoved',12,1);
+      await mouse('mouseMoved',140,1);
+      audit.drag=await run(async a=>{
+        await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok()))));
+        const m=a.map;
+        return {east:m.getBounds().getEast(),grid:m.getPane('gridPane').querySelectorAll('path').length,
+          display:getComputedStyle(m.getPane('basePane').querySelector('svg')).display};
+      });
+      assert.ok(audit.drag.east<0&&!audit.drag.grid&&audit.drag.display==='none',JSON.stringify(audit.drag));
+    }finally{await mouse('mouseReleased',140,0);await space('keyUp')}
+  }
+  await run((a,c,z)=>{a.map.stop();a.map.setView(c,z,{animate:false});return true},audit.start,audit.z);
+  return audit;
 }

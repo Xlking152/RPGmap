@@ -306,7 +306,6 @@ export function createRpgMapRuntime({
     },
   });
   const artwork = L.svgOverlay(baseSvg, baseBounds, { pane: 'basePane', interactive: false }).addTo(map);
-  followArtwork(map, artwork, baseSvg, mapPackage, baseBounds, L.latLngBounds);
   const mapPresentation = createMapPresentation({ map, baseSvg, mapPackage });
 
   function emit(type, detail) {
@@ -374,6 +373,9 @@ export function createRpgMapRuntime({
   map.setMinZoom(Math.min(-4,Math.log2(.125*(mapPackage.metersPerUnit||1)),map.getBoundsZoom(baseBounds)));
   const renderGrid = createMapGridRenderer({ map, mapPackage, layer: gridLayer, leaflet: L, padding: 0.3, getSpacing: gridSpacing });
   const viewportScheduler = createMapViewportScheduler({ map, presentation: mapPresentation, renderGrid });
+
+  // A drag can cross the whole map before moveend. Only reschedule on exit and re-entry.
+  followArtwork(map, artwork, baseSvg, mapPackage, baseBounds, L.latLngBounds, viewportScheduler.schedule);
 
   function renderScene() {
     if (destroyed) return;

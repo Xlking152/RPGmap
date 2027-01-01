@@ -21,7 +21,7 @@ export async function currentStage(input) {
     if(inspected.manifest.sourceCommit!==head)throw Error('地图提交不匹配 '+spec.id);
     maps.push({id:spec.id,version:spec.version,sha256});
   }
-  const manifest=createHash('sha256').update(await readFile(join(resources,'INSTALL-MANIFEST.json'))).digest('hex');
+  const manifest=createHash('sha256').update(await readFile(join(dirname(resources),'INSTALL-MANIFEST.json'))).digest('hex');
   console.log(JSON.stringify({resources,version,head,manifest,maps}));
   return resources;
 }
